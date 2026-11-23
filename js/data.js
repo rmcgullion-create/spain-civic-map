@@ -1,0 +1,175 @@
+/*
+ * Event data store.
+ *
+ * DEMO_EVENTS are illustrative sample events whose dates are generated relative
+ * to "now" so the demo always looks current. Replace `loadRemoteEvents` with a
+ * real feed (e.g. a JSON endpoint you maintain) to use live data.
+ *
+ * Event shape:
+ *   {
+ *     id, type: 'demonstration' | 'closure',
+ *     title, description, city,
+ *     start, end            // ISO strings
+ *     point: [lat, lng]     // gathering point (demonstrations)
+ *     path:  [[lat, lng]…]  // march route or closed street segment
+ *     radius                // metres of disruption around point/path
+ *     source: 'demo' | 'user' | 'remote'
+ *   }
+ */
+window.DataStore = (() => {
+  const H = 3600e3;
+  const now = Date.now();
+  const rel = (hours) => new Date(now + hours * H).toISOString();
+  const day = (offsetDays, hh, mm = 0) => {
+    const d = new Date();
+    d.setDate(d.getDate() + offsetDays);
+    d.setHours(hh, mm, 0, 0);
+    return d.toISOString();
+  };
+
+  const DEMO_EVENTS = [
+    // ---- Madrid ----
+    {
+      id: 'demo-mad-1', type: 'demonstration', city: 'Madrid',
+      title: 'Marcha por la vivienda digna',
+      description: 'Recorrido de Atocha a Colón por el Paseo del Prado y Recoletos.',
+      start: rel(-1), end: rel(2.5),
+      point: [40.4066, -3.6892],
+      path: [[40.4066, -3.6892], [40.4110, -3.6922], [40.4153, -3.6942], [40.4193, -3.6931], [40.4222, -3.6918], [40.4250, -3.6905]],
+      radius: 120,
+    },
+    {
+      id: 'demo-mad-2', type: 'closure', city: 'Madrid',
+      title: 'Corte de Gran Vía (Plaza de España – Callao)',
+      description: 'Cerrado al tráfico rodado por evento. Desvíos por Princesa y San Bernardo.',
+      start: rel(-3), end: rel(6),
+      path: [[40.4234, -3.7122], [40.4224, -3.7095], [40.4210, -3.7071], [40.4200, -3.7058]],
+      radius: 30,
+    },
+    {
+      id: 'demo-mad-3', type: 'demonstration', city: 'Madrid',
+      title: 'Concentración en la Puerta del Sol',
+      description: 'Concentración convocada por asociaciones vecinales.',
+      start: day(1, 19), end: day(1, 21),
+      point: [40.4169, -3.7035], radius: 150,
+    },
+    // ---- Barcelona ----
+    {
+      id: 'demo-bcn-1', type: 'demonstration', city: 'Barcelona',
+      title: 'Manifestación por el clima',
+      description: 'De Plaça de Catalunya a Diagonal por el Passeig de Gràcia.',
+      start: day(0, 18), end: day(0, 21),
+      point: [41.3870, 2.1700],
+      path: [[41.3870, 2.1700], [41.3905, 2.1667], [41.3938, 2.1636], [41.3962, 2.1610]],
+      radius: 120,
+    },
+    {
+      id: 'demo-bcn-2', type: 'closure', city: 'Barcelona',
+      title: 'Via Laietana cortada por obras',
+      description: 'Cierre total entre Urquinaona y Jaume I. Desvío por Pau Claris y Passeig de Lluís Companys.',
+      start: day(-2, 7), end: day(5, 20),
+      path: [[41.3891, 2.1734], [41.3862, 2.1757], [41.3836, 2.1779], [41.3815, 2.1806]],
+      radius: 30,
+    },
+    // ---- Valencia ----
+    {
+      id: 'demo-vlc-1', type: 'demonstration', city: 'Valencia',
+      title: 'Concentración en la Plaza del Ayuntamiento',
+      description: 'Concentración pacífica. Se esperan cortes puntuales en el entorno.',
+      start: rel(-0.5), end: rel(1.5),
+      point: [39.4699, -0.3763], radius: 180,
+    },
+    {
+      id: 'demo-vlc-2', type: 'closure', city: 'Valencia',
+      title: 'Calle Colón peatonalizada temporalmente',
+      description: 'Sin acceso para vehículos durante el fin de semana.',
+      start: day(2, 9), end: day(3, 22),
+      path: [[39.4710, -0.3714], [39.4690, -0.3707], [39.4669, -0.3702]],
+      radius: 30,
+    },
+    // ---- Sevilla ----
+    {
+      id: 'demo-sev-1', type: 'closure', city: 'Sevilla',
+      title: 'Avenida de la Constitución cortada',
+      description: 'Cierre por acto institucional.',
+      start: day(0, 10), end: day(0, 23),
+      path: [[37.3889, -5.9952], [37.3866, -5.9946], [37.3842, -5.9940]],
+      radius: 30,
+    },
+    {
+      id: 'demo-sev-2', type: 'demonstration', city: 'Sevilla',
+      title: 'Concentración en Plaza Nueva',
+      description: 'Concentración sindical.',
+      start: day(3, 12), end: day(3, 14),
+      point: [37.3890, -5.9960], radius: 120,
+    },
+    // ---- Bilbao ----
+    {
+      id: 'demo-bio-1', type: 'demonstration', city: 'Bilbao',
+      title: 'Marcha por la Gran Vía',
+      description: 'De Sabino Arana a Plaza Circular.',
+      start: day(2, 17, 30), end: day(2, 20),
+      point: [43.2630, -2.9350],
+      path: [[43.2630, -2.9350], [43.2627, -2.9310], [43.2622, -2.9280], [43.2615, -2.9255]],
+      radius: 120,
+    },
+    // ---- Zaragoza ----
+    {
+      id: 'demo-zar-1', type: 'demonstration', city: 'Zaragoza',
+      title: 'Concentración en la Plaza del Pilar',
+      description: 'Concentración vecinal.',
+      start: day(4, 12), end: day(4, 14),
+      point: [41.6560, -0.8783], radius: 150,
+    },
+    // ---- Málaga ----
+    {
+      id: 'demo-agp-1', type: 'closure', city: 'Málaga',
+      title: 'Calle Larios: acceso restringido',
+      description: 'Montaje de evento. Solo acceso peatonal.',
+      start: day(1, 8), end: day(1, 23),
+      path: [[36.7213, -4.4214], [36.7200, -4.4210], [36.7187, -4.4206]],
+      radius: 30,
+    },
+  ].map(e => ({ ...e, source: 'demo' }));
+
+  const USER_KEY = 'userEvents.v1';
+
+  function loadUserEvents() {
+    try { return JSON.parse(localStorage.getItem(USER_KEY) || '[]'); } catch (_) { return []; }
+  }
+  function saveUserEvents(list) {
+    try { localStorage.setItem(USER_KEY, JSON.stringify(list)); return true; } catch (_) { return false; }
+  }
+
+  /**
+   * URL of a real event feed (JSON array of events, or { events: [...] }).
+   * When set and non-empty, it replaces the demo data. Example: 'data/events.json'.
+   */
+  const REMOTE_URL = null;
+
+  async function loadRemoteEvents() {
+    if (!REMOTE_URL) return [];
+    try {
+      const res = await fetch(REMOTE_URL, { cache: 'no-cache' });
+      if (!res.ok) return [];
+      const json = await res.json();
+      return (Array.isArray(json) ? json : json.events || []).map(e => ({ ...e, source: 'remote' }));
+    } catch (_) {
+      return [];
+    }
+  }
+
+  let remote = [];
+  return {
+    async init() { remote = await loadRemoteEvents(); },
+    all() { return [...(remote.length ? remote : DEMO_EVENTS), ...loadUserEvents()]; },
+    addUserEvent(ev) {
+      const list = loadUserEvents();
+      list.push({ ...ev, id: 'user-' + Date.now(), source: 'user' });
+      return saveUserEvents(list);
+    },
+    removeUserEvent(id) {
+      saveUserEvents(loadUserEvents().filter(e => e.id !== id));
+    },
+  };
+})();

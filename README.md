@@ -1,2 +1,57 @@
 # spain-civic-map
 Interactive mobile and web app for Spain showing manifestation locations, street closures, and alternative routes.
+
+**Mapa Cívico** is a static Progressive Web App with no build step. It runs in any modern browser and can be installed on a phone's home screen.
+
+## Features
+
+- **Map of events**: demonstrations (✊, with march routes) and street closures (dashed orange) across Spain. Events happening now pulse and show a *Live* badge.
+- **Filters** by type and time window (now / today / next 7 days / all), with a list you can tap to jump to an event.
+- **Safe routing**: pick a start and destination (address search, tap the map, or GPS) and a mode (car / bike / walk). The app requests routes plus alternatives, checks each one against events active in the next 3 hours, and when every option is affected it builds **detours** around the disruption. Routes are ranked by number of conflicts, then travel time.
+- **Report** a demonstration or closure by tapping the map. Reports are saved on the device only.
+- **Spanish / English** interface, dark mode, and offline support for the app shell and visited map tiles.
+
+## Run locally
+
+```bash
+python3 -m http.server 8000
+# open http://localhost:8000
+```
+
+Any static host works, GitHub Pages included: enable Pages on this branch, root folder (`.nojekyll` is already in place).
+
+## Data
+
+The bundled events in `js/data.js` are **demo data**, with dates generated relative to the current time. To use real data, set `REMOTE_URL` in `js/data.js` to a JSON file or endpoint that returns an array of events:
+
+```json
+[
+  {
+    "id": "mad-123",
+    "type": "closure",
+    "title": "Corte de Gran Vía",
+    "description": "…",
+    "city": "Madrid",
+    "start": "2026-11-24T09:00:00+01:00",
+    "end": "2026-11-24T21:00:00+01:00",
+    "path": [[40.4234, -3.7122], [40.4200, -3.7058]],
+    "radius": 30
+  }
+]
+```
+
+`type` is `demonstration` or `closure`. Use `point` (`[lat, lng]`) for a gathering point and/or `path` for a march route or closed street. `radius` is the disruption buffer in metres.
+
+Possible real sources include city open-data portals (for example the Madrid and Barcelona traffic-incident feeds), DGT DATEX II incidents, and Government Delegation announcements.
+
+## Third-party services
+
+| Purpose | Service |
+|---|---|
+| Map tiles | OpenStreetMap tile servers |
+| Routing | FOSSGIS OSRM (`routing.openstreetmap.de`) |
+| Address search | Nominatim |
+
+These public services have fair-use policies. For heavy traffic, run your own instances or use a commercial provider by changing the URLs in `js/app.js` and `js/routing.js`.
+
+Leaflet 1.9.4 is vendored in `vendor/leaflet` (BSD-2-Clause).
