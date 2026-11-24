@@ -233,3 +233,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
   main:has(.panel.collapsed) .leaflet-bottom { bottom: 104px; }
   main:has(.panel.expanded) .leaflet-bottom { bottom: 85%; }
 }
+
+.leaflet-control-layers { background: var(--surface); color: var(--text); border: 1px solid var(--border) !important; border-radius: 10px; box-shadow: var(--shadow); }
+.leaflet-control-layers-toggle { filter: invert(1) hue-rotate(180deg); }
+.leaflet-control-layers-expanded { padding: 8px 12px; font-size: 13px; }

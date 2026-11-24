@@ -19,10 +19,30 @@
   // ---------- Map ----------
   const map = L.map('map', { zoomControl: false }).fitBounds([[36.0, -9.3], [43.8, 3.3]]);
   L.control.zoom({ position: 'topright' }).addTo(map);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  // Basemaps (all OpenStreetMap data, free to use with attribution). Switcher is top-right.
+  const OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+  const ROUTING = ' · Rutas: <a href="https://routing.openstreetmap.de/">FOSSGIS OSRM</a>';
+  const carto = style => L.tileLayer(`https://{s}.basemaps.cartocdn.com/${style}/{z}/{x}/{y}{r}.png`, {
     maxZoom: 20, subdomains: 'abcd',
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a> · Rutas: <a href="https://routing.openstreetmap.de/">FOSSGIS OSRM</a>',
-  }).addTo(map);
+    attribution: OSM + ' &copy; <a href="https://carto.com/attributions">CARTO</a>' + ROUTING,
+  });
+  const basemaps = {
+    dark: carto('dark_all'),
+    streets: carto('rastertiles/voyager'),
+    osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: OSM + ROUTING }),
+  };
+  let baseKey = 'dark';
+  try { baseKey = localStorage.getItem('basemap') || 'dark'; } catch (_) { /* ignore */ }
+  (basemaps[baseKey] || basemaps.dark).addTo(map);
+  const layerControl = L.control.layers({}, {}, { position: 'topright' }).addTo(map);
+  function labelBasemaps() {
+    Object.entries(basemaps).forEach(([k, l]) => { layerControl.removeLayer(l); layerControl.addBaseLayer(l, t('base_' + k)); });
+  }
+  labelBasemaps();
+  map.on('baselayerchange', e => {
+    const k = Object.keys(basemaps).find(key => basemaps[key] === e.layer);
+    try { localStorage.setItem('basemap', k); } catch (_) { /* ignore */ }
+  });
 
   const syncZoomClass = () => map.getContainer().classList.toggle('zoom-far', map.getZoom() < 11);
   map.on('zoomend', syncZoomClass);
@@ -482,6 +502,7 @@
   $('#langBtn').addEventListener('click', () => {
     I18N.setLang(I18N.lang === 'es' ? 'en' : 'es');
     refreshLangButton();
+    labelBasemaps();
     buildTypeControls();
     renderEvents();
     if (activeTab === 'report') drawReportDraft();
