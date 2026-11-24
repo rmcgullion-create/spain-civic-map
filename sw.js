@@ -1,5 +1,5 @@
 /* Offline support: cache the app shell, network-first for app files, cache map tiles as visited. */
-const VERSION = 'v3';
+const VERSION = 'v4';
 const SHELL = [
   './', 'index.html', 'css/styles.css', 'manifest.webmanifest',
   'js/i18n.js', 'js/data.js', 'js/geo.js', 'js/routing.js', 'js/app.js',
@@ -22,7 +22,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
 
   // Map tiles: cache-first, capped at ~800 tiles.
-  if (url.hostname.endsWith('basemaps.cartocdn.com') || url.hostname.endsWith('tile.openstreetmap.org')) {
+  if (url.hostname.endsWith('tile.openstreetmap.org')) {
     e.respondWith(caches.open('tiles-' + VERSION).then(async c => {
       const hit = await c.match(e.request);
       if (hit) return hit;

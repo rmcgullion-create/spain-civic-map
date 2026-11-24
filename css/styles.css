@@ -237,3 +237,6 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 .leaflet-control-layers { background: var(--surface); color: var(--text); border: 1px solid var(--border) !important; border-radius: 10px; box-shadow: var(--shadow); }
 .leaflet-control-layers-toggle { filter: invert(1) hue-rotate(180deg); }
 .leaflet-control-layers-expanded { padding: 8px 12px; font-size: 13px; }
+
+/* Dark basemap: OpenStreetMap tiles recoloured in the browser */
+.tiles-dark { filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.55); }

@@ -48,7 +48,7 @@ Possible real sources include city open-data portals (for example the Madrid and
 
 | Purpose | Service |
 |---|---|
-| Map tiles | CARTO dark and light street basemaps, standard OpenStreetMap (switchable, top right) |
+| Map tiles | OpenStreetMap tile servers, no API key. Dark style is a CSS filter; a light style is switchable, top right |
 | Routing | FOSSGIS OSRM (`routing.openstreetmap.de`) |
 | Address search | Nominatim |
 

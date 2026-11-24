@@ -17,20 +17,36 @@
   const CASING = '#0b0d10';
 
   // ---------- Map ----------
-  const map = L.map('map', { zoomControl: false }).fitBounds([[36.0, -9.3], [43.8, 3.3]]);
+  const SPAIN = [[36.0, -9.3], [43.8, 3.3]];
+  const map = L.map('map', { zoomControl: false }).fitBounds(SPAIN);
+  // Re-fit once layout has settled (mobile browsers can report a wrong size at first paint),
+  // keeping Spain clear of the side panel / bottom sheet. Stops as soon as the user touches the map.
+  let userMoved = false;
+  ['pointerdown', 'wheel', 'touchstart'].forEach(ev =>
+    document.getElementById('map').addEventListener(ev, () => { userMoved = true; }, { passive: true }));
+  function fitSpain() {
+    if (userMoved) return;
+    map.invalidateSize();
+    const mobile = window.innerWidth <= 720;
+    const panel = document.getElementById('panel').getBoundingClientRect();
+    map.fitBounds(SPAIN, {
+      paddingTopLeft: [mobile ? 0 : panel.width + 24, 0],
+      paddingBottomRight: [0, mobile ? panel.height : 0],
+      animate: false,
+    });
+  }
+  window.addEventListener('load', fitSpain);
+  setTimeout(fitSpain, 400);
+  setTimeout(fitSpain, 1500);
   L.control.zoom({ position: 'topright' }).addTo(map);
-  // Basemaps (all OpenStreetMap data, free to use with attribution). Switcher is top-right.
-  const OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
-  const ROUTING = ' · Rutas: <a href="https://routing.openstreetmap.de/">FOSSGIS OSRM</a>';
-  const carto = style => L.tileLayer(`https://{s}.basemaps.cartocdn.com/${style}/{z}/{x}/{y}{r}.png`, {
-    maxZoom: 20, subdomains: 'abcd',
-    attribution: OSM + ' &copy; <a href="https://carto.com/attributions">CARTO</a>' + ROUTING,
+  // Basemaps: standard OpenStreetMap tiles (no API key). The dark style is the same
+  // tiles recoloured with a CSS filter (see .tiles-dark in styles.css).
+  const ATTRIB = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' +
+    ' · Rutas: <a href="https://routing.openstreetmap.de/">FOSSGIS OSRM</a>';
+  const osm = className => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19, attribution: ATTRIB, className,
   });
-  const basemaps = {
-    dark: carto('dark_all'),
-    streets: carto('rastertiles/voyager'),
-    osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: OSM + ROUTING }),
-  };
+  const basemaps = { dark: osm('tiles-dark'), streets: osm('') };
   let baseKey = 'dark';
   try { baseKey = localStorage.getItem('basemap') || 'dark'; } catch (_) { /* ignore */ }
   (basemaps[baseKey] || basemaps.dark).addTo(map);
