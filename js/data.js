@@ -7,9 +7,10 @@
  *
  * Event shape:
  *   {
- *     id, type: 'demonstration' | 'closure',
+ *     id, type: 'demonstration' | 'closure' | 'store_open' | 'store_closed' | 'disaster' | 'warning',
  *     title, description, city,
- *     start, end            // ISO strings
+ *     start, end            // ISO strings (omit for stores)
+ *     hours                 // optional opening-hours text for stores
  *     point: [lat, lng]     // gathering point (demonstrations)
  *     path:  [[lat, lng]…]  // march route or closed street segment
  *     radius                // metres of disruption around point/path
@@ -130,6 +131,40 @@ window.DataStore = (() => {
       path: [[36.7213, -4.4214], [36.7200, -4.4210], [36.7187, -4.4206]],
       radius: 30,
     },
+    // ---- Stores (status near disruptions) ----
+    { id: 'demo-st-1', type: 'store_open', city: 'Madrid', title: 'Supermercado del Prado',
+      description: 'Abierto con normalidad. Acceso por la calle lateral.', hours: '09:00–21:30', point: [40.4120, -3.6960] },
+    { id: 'demo-st-2', type: 'store_closed', city: 'Madrid', title: 'Farmacia Recoletos',
+      description: 'Cerrada durante la marcha.', point: [40.4215, -3.6925] },
+    { id: 'demo-st-3', type: 'store_closed', city: 'Madrid', title: 'Librería Gran Vía',
+      description: 'Cerrada por el corte de la calle.', point: [40.4212, -3.7075] },
+    { id: 'demo-st-4', type: 'store_open', city: 'Madrid', title: 'Café Callao',
+      description: 'Abierto. Solo acceso peatonal.', hours: '08:00–23:00', point: [40.4199, -3.7050] },
+    { id: 'demo-st-5', type: 'store_open', city: 'Barcelona', title: 'Mercat del Barri',
+      description: 'Abierto con normalidad.', hours: '08:00–20:30', point: [41.3817, 2.1716] },
+    { id: 'demo-st-6', type: 'store_closed', city: 'Barcelona', title: 'Botiga Passeig de Gràcia',
+      description: 'Cierre anticipado por la manifestación.', point: [41.3920, 2.1650] },
+    { id: 'demo-st-7', type: 'store_closed', city: 'Valencia', title: 'Horno de la Plaza',
+      description: 'Cerrado durante la concentración.', point: [39.4703, -0.3768] },
+    { id: 'demo-st-8', type: 'store_open', city: 'Valencia', title: 'Farmacia Colón 24h',
+      description: 'Abierta 24 horas.', hours: '24 h', point: [39.4695, -0.3712] },
+    // ---- Natural disasters ----
+    { id: 'demo-dis-1', type: 'disaster', city: 'Sierra de Guadarrama', title: 'Incendio forestal',
+      description: 'Incendio activo. Carreteras de acceso cortadas; evita la zona.',
+      start: rel(-5), end: rel(30), point: [40.7800, -3.9500], radius: 3000 },
+    { id: 'demo-dis-2', type: 'disaster', city: 'Murcia', title: 'Inundación junto al río',
+      description: 'Calles anegadas en la ribera. No cruces zonas inundadas.',
+      start: rel(-2), end: rel(12), point: [37.9800, -1.1300], radius: 800 },
+    // ---- Warnings ----
+    { id: 'demo-warn-1', type: 'warning', city: 'A Coruña', title: 'Aviso naranja por temporal costero',
+      description: 'Olas de 5 a 6 metros y rachas de viento fuertes.',
+      start: rel(-1), end: rel(20), point: [43.3700, -8.4000], radius: 20000 },
+    { id: 'demo-warn-2', type: 'warning', city: 'Jaca', title: 'Aviso amarillo por nevadas',
+      description: 'Acumulaciones de nieve en cotas altas. Lleva cadenas.',
+      start: day(1, 6), end: day(2, 12), point: [42.5700, -0.5500], radius: 15000 },
+    { id: 'demo-warn-3', type: 'warning', city: 'Córdoba', title: 'Aviso amarillo por lluvias',
+      description: 'Precipitaciones intensas por la tarde.',
+      start: day(0, 12), end: day(0, 23), point: [37.8800, -4.7800], radius: 15000 },
   ].map(e => ({ ...e, source: 'demo' }));
 
   const USER_KEY = 'userEvents.v1';

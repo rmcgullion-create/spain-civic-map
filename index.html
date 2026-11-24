@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Mapa Cívico de España</title>
   <meta name="description" content="Manifestaciones, cortes de calles y rutas alternativas en España.">
-  <meta name="theme-color" content="#b3261e">
+  <meta name="theme-color" content="#0f1115">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -42,10 +42,7 @@
       <!-- EVENTS -->
       <section class="tab-panel active" id="tab-events">
         <div class="filters">
-          <div class="chips" id="typeFilters">
-            <label class="chip chip-demo"><input type="checkbox" value="demonstration" checked><span data-i18n="demonstrations">Manifestaciones</span></label>
-            <label class="chip chip-closure"><input type="checkbox" value="closure" checked><span data-i18n="closures">Cortes</span></label>
-          </div>
+          <div class="chips" id="typeFilters"></div>
           <select id="timeFilter" aria-label="Periodo">
             <option value="now" data-i18n="timeNow">Ahora</option>
             <option value="today" data-i18n="timeToday">Hoy</option>
@@ -93,13 +90,10 @@
       <section class="tab-panel" id="tab-report">
         <form id="reportForm" class="report-form">
           <p class="hint" data-i18n="reportHint">Toca el mapa para situar el evento. Para un corte, toca varios puntos a lo largo de la calle.</p>
-          <div class="segmented" id="reportType">
-            <button type="button" data-type="demonstration" class="active" data-i18n="demonstration">Manifestación</button>
-            <button type="button" data-type="closure" data-i18n="closure">Corte de calle</button>
-          </div>
+          <label><span data-i18n="category">Categoría</span><select id="reportType"></select></label>
           <label><span data-i18n="title">Título</span><input name="title" required maxlength="120"></label>
           <label><span data-i18n="description">Descripción</span><textarea name="description" rows="2" maxlength="500"></textarea></label>
-          <div class="two">
+          <div class="two" id="reportDates">
             <label><span data-i18n="start">Inicio</span><input name="start" type="datetime-local" required></label>
             <label><span data-i18n="end">Fin</span><input name="end" type="datetime-local" required></label>
           </div>

@@ -5,11 +5,11 @@ Interactive mobile and web app for Spain showing manifestation locations, street
 
 ## Features
 
-- **Map of events**: demonstrations (✊, with march routes) and street closures (dashed orange) across Spain. Events happening now pulse and show a *Live* badge.
+- **Dark-themed map** with six categories: protests (✊, with march routes), blocked roads (dashed orange), open stores, closed stores, natural disasters and warnings. Things happening now pulse and show a *Live* badge.
 - **Filters** by type and time window (now / today / next 7 days / all), with a list you can tap to jump to an event.
-- **Safe routing**: pick a start and destination (address search, tap the map, or GPS) and a mode (car / bike / walk). The app requests routes plus alternatives, checks each one against events active in the next 3 hours, and when every option is affected it builds **detours** around the disruption. Routes are ranked by number of conflicts, then travel time.
-- **Report** a demonstration or closure by tapping the map. Reports are saved on the device only.
-- **Spanish / English** interface, dark mode, and offline support for the app shell and visited map tiles.
+- **Safe routing**: pick a start and destination (address search, tap the map, or GPS) and a mode (car / bike / walk). The app requests routes plus alternatives, checks each one against protests, blocked roads and natural disasters active in the next 3 hours, and when every option is affected it builds **detours** around the disruption. Routes are ranked by number of conflicts, then travel time.
+- **Report** an item in any category by tapping the map. Reports are saved on the device only.
+- **Spanish / English** interface and offline support for the app shell and visited map tiles.
 
 ## Run locally
 
@@ -40,7 +40,7 @@ The bundled events in `js/data.js` are **demo data**, with dates generated relat
 ]
 ```
 
-`type` is `demonstration` or `closure`. Use `point` (`[lat, lng]`) for a gathering point and/or `path` for a march route or closed street. `radius` is the disruption buffer in metres.
+`type` is one of `demonstration`, `closure`, `store_open`, `store_closed`, `disaster`, `warning`. Stores have no `start`/`end` (optional `hours` text instead). Use `point` (`[lat, lng]`) for a gathering point and/or `path` for a march route or closed street. `radius` is the disruption buffer in metres.
 
 Possible real sources include city open-data portals (for example the Madrid and Barcelona traffic-incident feeds), DGT DATEX II incidents, and Government Delegation announcements.
 
@@ -48,7 +48,7 @@ Possible real sources include city open-data portals (for example the Madrid and
 
 | Purpose | Service |
 |---|---|
-| Map tiles | OpenStreetMap tile servers |
+| Map tiles | CARTO dark basemap (OpenStreetMap data) |
 | Routing | FOSSGIS OSRM (`routing.openstreetmap.de`) |
 | Address search | Nominatim |
 

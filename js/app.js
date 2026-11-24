@@ -3,16 +3,30 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const COLORS = { demonstration: '#c62828', closure: '#ef6c00' };
-  const ROUTE_COLORS = ['#1565c0', '#6a1b9a', '#00838f', '#5d4037'];
+  // Category config. `blocks`: routes should avoid it. `timed`: has start/end. `line`: drawn as a street segment.
+  const TYPES = {
+    demonstration: { color: '#ff5252', icon: '✊', blocks: true, timed: true, radius: 120 },
+    closure:       { color: '#ff9800', icon: '⛔', blocks: true, timed: true, radius: 30, line: true },
+    store_open:    { color: '#3ddc84', icon: '🛍️', timed: false, radius: 0, small: true },
+    store_closed:  { color: '#8b93a1', icon: '🔒', timed: false, radius: 0, small: true },
+    disaster:      { color: '#d264ff', icon: '🌋', blocks: true, timed: true, radius: 500, area: true },
+    warning:       { color: '#ffd60a', icon: '⚠️', timed: true, radius: 1000, area: true },
+  };
+  const COLORS = Object.fromEntries(Object.entries(TYPES).map(([k, v]) => [k, v.color]));
+  const ROUTE_COLORS = ['#4da3ff', '#c58aff', '#4dd0e1', '#bcaaa4'];
+  const CASING = '#0b0d10';
 
   // ---------- Map ----------
   const map = L.map('map', { zoomControl: false }).fitBounds([[36.0, -9.3], [43.8, 3.3]]);
   L.control.zoom({ position: 'topright' }).addTo(map);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Rutas: <a href="https://routing.openstreetmap.de/">FOSSGIS OSRM</a>',
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    maxZoom: 20, subdomains: 'abcd',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a> · Rutas: <a href="https://routing.openstreetmap.de/">FOSSGIS OSRM</a>',
   }).addTo(map);
+
+  const syncZoomClass = () => map.getContainer().classList.toggle('zoom-far', map.getZoom() < 11);
+  map.on('zoomend', syncZoomClass);
+  syncZoomClass();
 
   const eventsLayer = L.layerGroup().addTo(map);
   const routeLayer = L.layerGroup().addTo(map);
@@ -30,6 +44,7 @@
   }
 
   function fmtRange(ev) {
+    if (!ev.start) return ev.hours || '';
     const s = new Date(ev.start), e = new Date(ev.end);
     const locale = I18N.lang === 'es' ? 'es-ES' : 'en-GB';
     const dFmt = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short' });
@@ -40,12 +55,13 @@
       : `${dFmt.format(s)} ${tFmt.format(s)} – ${dFmt.format(e)} ${tFmt.format(e)}`;
   }
 
-  const isLive = (ev, now = Date.now()) => new Date(ev.start) <= now && now <= new Date(ev.end);
-  const overlaps = (ev, a, b) => new Date(ev.start) <= b && new Date(ev.end) >= a;
+  const isLive = (ev, now = Date.now()) => !!ev.start && new Date(ev.start) <= now && now <= new Date(ev.end);
+  const overlaps = (ev, a, b) => !!ev.start && new Date(ev.start) <= b && new Date(ev.end) >= a;
+  const metaLine = ev => [ev.city || t(ev.type), fmtRange(ev)].filter(Boolean).join(' · ');
 
   function inTimeWindow(ev, mode) {
     const now = new Date();
-    if (mode === 'all') return true;
+    if (mode === 'all' || !ev.start) return true; // stores have no time window
     if (mode === 'now') return isLive(ev, now);
     if (mode === 'today') {
       const a = new Date(now); a.setHours(0, 0, 0, 0);
@@ -59,44 +75,47 @@
     const types = $$('#typeFilters input:checked').map(i => i.value);
     const time = $('#timeFilter').value;
     return DataStore.all()
-      .filter(e => types.includes(e.type) && inTimeWindow(e, time))
-      .sort((a, b) => (isLive(b) - isLive(a)) || new Date(a.start) - new Date(b.start));
+      .filter(e => TYPES[e.type] && types.includes(e.type) && inTimeWindow(e, time))
+      .sort((a, b) => (isLive(b) - isLive(a)) || (!a.start - !b.start) ||
+        (a.start ? new Date(a.start) - new Date(b.start) : a.title.localeCompare(b.title)));
   }
 
   // ---------- Events rendering ----------
   function popupHtml(ev) {
     return `<h3>${esc(ev.title)}</h3>
-      <div class="popup-meta">${esc(t(ev.type))} · ${esc(ev.city || '')}${isLive(ev) ? ` · <b style="color:${COLORS.demonstration}">${t('live')}</b>` : ''}</div>
-      <p>${esc(fmtRange(ev))}</p>
+      <div class="popup-meta"><b style="color:${COLORS[ev.type]}">${esc(t(ev.type))}</b>${ev.city ? ' · ' + esc(ev.city) : ''}${isLive(ev) ? ` · <b style="color:${COLORS.demonstration}">${t('live')}</b>` : ''}</div>
+      ${fmtRange(ev) ? `<p>${esc(fmtRange(ev))}</p>` : ''}
       ${ev.description ? `<p>${esc(ev.description)}</p>` : ''}
       ${ev.source === 'user' ? `<button class="popup-del" data-del="${esc(ev.id)}">${t('del')}</button>` : ''}`;
   }
 
   function drawEvent(ev) {
+    const T = TYPES[ev.type];
     const group = L.featureGroup();
-    const color = COLORS[ev.type];
-    if (ev.path && ev.path.length > 1) {
-      if (ev.type === 'closure') {
-        L.polyline(ev.path, { color: '#fff', weight: 10, opacity: .9 }).addTo(group);
+    const color = T.color;
+    const hasPath = ev.path && ev.path.length > 1;
+    if (hasPath) {
+      if (T.line) {
+        L.polyline(ev.path, { color: CASING, weight: 10, opacity: .9 }).addTo(group);
         L.polyline(ev.path, { color, weight: 6, dashArray: '10 8' }).addTo(group);
       } else {
-        L.polyline(ev.path, { color, weight: 7, opacity: .35 }).addTo(group);
+        L.polyline(ev.path, { color, weight: 8, opacity: .3 }).addTo(group);
         L.polyline(ev.path, { color, weight: 3 }).addTo(group);
       }
     }
-    if (ev.type === 'demonstration') {
-      const p = ev.point || ev.path[0];
-      if (!ev.path || ev.path.length < 2) {
-        L.circle(p, { radius: ev.radius || 100, color, weight: 1, fillOpacity: .12 }).addTo(group);
-      }
-      L.marker(p, {
-        icon: L.divIcon({
-          className: '', iconSize: [26, 26], iconAnchor: [13, 13],
-          html: `<div class="demo-pin ${isLive(ev) ? 'live' : ''}">✊</div>`,
-        }),
-        keyboard: true, title: ev.title,
-      }).addTo(group);
+    const p = ev.point || (T.line ? ev.path[Math.floor((ev.path.length - 1) / 2)] : ev.path[0]);
+    const radius = ev.radius ?? T.radius;
+    if (!hasPath && radius > 0) {
+      L.circle(p, { radius, color, weight: T.area ? 2 : 1, fillOpacity: T.area ? .16 : .12, dashArray: ev.type === 'warning' ? '6 6' : null }).addTo(group);
     }
+    const size = T.small ? 24 : 30;
+    L.marker(p, {
+      icon: L.divIcon({
+        className: '', iconSize: [size, size], iconAnchor: [size / 2, size / 2],
+        html: `<div class="pin ${T.small ? 'small' : ''} ${isLive(ev) ? 'live' : ''}" style="--c:${color}">${T.icon}</div>`,
+      }),
+      keyboard: true, title: ev.title, zIndexOffset: T.small ? 0 : 500,
+    }).addTo(group);
     group.bindPopup(popupHtml(ev));
     group.addTo(eventsLayer);
     eventLayers.set(ev.id, group);
@@ -113,11 +132,11 @@
     ul.innerHTML = list.length ? '' : `<li class="hint">${t('noEvents')}</li>`;
     for (const ev of list) {
       const li = document.createElement('li');
-      li.className = `event-item ${ev.type}`;
+      li.className = 'event-item';
       li.tabIndex = 0;
-      li.innerHTML = `<span class="dot"></span><div>
+      li.innerHTML = `<span class="dot" style="background:${COLORS[ev.type]}"></span><div>
         <h4>${esc(ev.title)}${isLive(ev) ? `<span class="badge live">${t('live')}</span>` : ''}${ev.source === 'user' ? `<span class="badge user">${t('userReport')}</span>` : ''}</h4>
-        <div class="meta">${esc(ev.city || t(ev.type))} · ${esc(fmtRange(ev))}</div></div>`;
+        <div class="meta">${esc(t(ev.type))} · ${esc(metaLine(ev))}</div></div>`;
       const focus = () => focusEvent(ev.id);
       li.addEventListener('click', focus);
       li.addEventListener('keydown', e => { if (e.key === 'Enter') focus(); });
@@ -143,6 +162,16 @@
     });
   });
 
+  function buildTypeControls() {
+    const checked = new Set($$('#typeFilters input:checked').map(i => i.value));
+    const first = !$('#typeFilters').children.length;
+    $('#typeFilters').innerHTML = Object.entries(TYPES).map(([k, v]) =>
+      `<label class="chip" style="--c:${v.color}"><input type="checkbox" value="${k}" ${first || checked.has(k) ? 'checked' : ''}><span>${v.icon} ${t('p_' + k)}</span></label>`).join('');
+    const sel = $('#reportType');
+    const cur = sel.value || 'demonstration';
+    sel.innerHTML = Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${v.icon} ${t(k)}</option>`).join('');
+    sel.value = cur;
+  }
   $('#typeFilters').addEventListener('change', renderEvents);
   $('#timeFilter').addEventListener('change', renderEvents);
 
@@ -308,7 +337,8 @@
     routeLayer.clearLayers();
     // Events relevant to a trip starting now: anything active in the next 3 hours.
     const now = new Date();
-    const relevant = DataStore.all().filter(e => overlaps(e, now, new Date(now.getTime() + 3 * 3600e3)));
+    const relevant = DataStore.all().filter(e => TYPES[e.type]?.blocks && overlaps(e, now, new Date(now.getTime() + 3 * 3600e3)))
+      .map(e => ({ ...e, radius: e.radius ?? TYPES[e.type].radius }));
     try {
       lastPlan = await Routing.plan(ends.from, ends.to, mode, relevant);
       renderRoutes(0, true);
@@ -337,7 +367,7 @@
     for (const i of order) {
       const r = routes[i], sel = i === selected;
       const color = ROUTE_COLORS[i % ROUTE_COLORS.length];
-      L.polyline(r.coords, { color: '#fff', weight: sel ? 9 : 6, opacity: sel ? 1 : .6 }).addTo(routeLayer);
+      L.polyline(r.coords, { color: CASING, weight: sel ? 10 : 7, opacity: sel ? 1 : .6 }).addTo(routeLayer);
       const line = L.polyline(r.coords, { color, weight: sel ? 6 : 4, opacity: sel ? 1 : .5 }).addTo(routeLayer);
       line.on('click', () => renderRoutes(i, false));
       if (sel) {
@@ -376,11 +406,14 @@
     $('#reportPoints').textContent = reportPoints.length ? t('points', reportPoints.length) : t('pointsNone');
   }
 
-  $$('#reportType button').forEach(b => b.addEventListener('click', () => {
-    $$('#reportType button').forEach(x => x.classList.toggle('active', x === b));
-    reportType = b.dataset.type;
+  function syncReportType() {
+    reportType = $('#reportType').value || 'demonstration';
+    const timed = TYPES[reportType].timed;
+    $('#reportDates').hidden = !timed;
+    $$('#reportDates input').forEach(i => { i.required = timed; });
     drawReportDraft();
-  }));
+  }
+  $('#reportType').addEventListener('change', syncReportType);
   $('#reportClear').addEventListener('click', () => { reportPoints = []; drawReportDraft(); });
 
   function toLocalInput(d) {
@@ -389,31 +422,39 @@
   }
   function resetReportForm() {
     const f = $('#reportForm');
+    const keepType = $('#reportType').value;
     f.reset();
+    if (keepType) $('#reportType').value = keepType;
     const s = new Date(); s.setMinutes(0, 0, 0);
     f.start.value = toLocalInput(s);
     f.end.value = toLocalInput(new Date(s.getTime() + 3 * 3600e3));
     reportPoints = [];
-    drawReportDraft();
+    syncReportType();
   }
 
   $('#reportForm').addEventListener('submit', e => {
     e.preventDefault();
     const f = e.target;
-    const need = reportType === 'closure' ? 2 : 1;
-    if (reportPoints.length < need) return toast(t('needPoints', reportType));
-    const start = new Date(f.start.value), end = new Date(f.end.value);
-    if (!(end > start)) return toast(t('badDates'));
+    const T = TYPES[reportType];
+    if (reportPoints.length < (T.line ? 2 : 1)) return toast(t('needPoints', reportType));
     const ev = {
       type: reportType,
       title: f.title.value.trim(),
       description: f.description.value.trim(),
       city: '',
-      start: start.toISOString(), end: end.toISOString(),
-      radius: reportType === 'closure' ? 30 : 120,
+      radius: T.radius,
     };
-    if (reportType === 'closure') ev.path = reportPoints;
-    else { ev.point = reportPoints[0]; if (reportPoints.length > 1) ev.path = reportPoints; }
+    if (T.timed) {
+      const start = new Date(f.start.value), end = new Date(f.end.value);
+      if (!(end > start)) return toast(t('badDates'));
+      ev.start = start.toISOString();
+      ev.end = end.toISOString();
+    }
+    if (T.line) ev.path = reportPoints;
+    else {
+      ev.point = reportPoints[0];
+      if (reportType === 'demonstration' && reportPoints.length > 1) ev.path = reportPoints;
+    }
     DataStore.addUserEvent(ev);
     resetReportForm();
     renderEvents();
@@ -441,6 +482,7 @@
   $('#langBtn').addEventListener('click', () => {
     I18N.setLang(I18N.lang === 'es' ? 'en' : 'es');
     refreshLangButton();
+    buildTypeControls();
     renderEvents();
     if (activeTab === 'report') drawReportDraft();
     if (lastPlan) renderRoutes(Math.max(0, $$('.route-card').findIndex(c => c.classList.contains('selected'))), false);
@@ -450,6 +492,7 @@
   (async () => {
     I18N.apply();
     refreshLangButton();
+    buildTypeControls();
     resetReportForm();
     await DataStore.init();
     renderEvents();
