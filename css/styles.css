@@ -240,3 +240,21 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 
 /* Dark basemap: OpenStreetMap tiles recoloured in the browser */
 .tiles-dark { filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.55); }
+
+/* Premium */
+.premium-btn { color: var(--warn); font-size: 18px; border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); }
+.modal {
+  width: min(92vw, 380px); padding: 24px 22px 18px; border-radius: 18px; text-align: center;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); box-shadow: var(--shadow);
+}
+.modal::backdrop { background: rgba(0, 0, 0, .65); }
+.modal h2 { margin: 6px 0 4px; font-size: 20px; }
+.modal p { margin: 6px 0; color: var(--muted); }
+.modal .price { color: var(--text); font-size: 15px; }
+.modal .price strong { font-size: 34px; }
+.modal-star { font-size: 34px; color: var(--warn); text-shadow: 0 0 18px var(--warn); line-height: 1; }
+.modal-close { position: absolute; top: 8px; right: 12px; background: none; border: 0; font-size: 26px; color: var(--muted); cursor: pointer; }
+.perks { text-align: left; margin: 12px 0 16px; padding-left: 20px; font-size: 14px; }
+.perks li { margin: 5px 0; }
+.primary:disabled { cursor: not-allowed; }
+.manage-link { display: block; margin-top: 12px; color: #8ab4f8; font-size: 13px; }

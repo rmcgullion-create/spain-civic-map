@@ -513,12 +513,36 @@
     }
   });
 
+  // ---------- Premium subscription ----------
+  // Payments are handled by a Stripe Payment Link set in js/config.js. No feature is
+  // locked behind it yet: verifying who has paid needs user accounts and a server.
+  const SUB = (window.APP_CONFIG && window.APP_CONFIG.subscription) || {};
+  function refreshPremium() {
+    $('#premiumPrice').textContent = SUB.price || '3 €';
+    const btn = $('#subscribeBtn');
+    btn.disabled = !SUB.paymentLink;
+    btn.textContent = t(SUB.paymentLink ? 'subscribe' : 'subscribeSoon');
+    const manage = $('#manageLink');
+    manage.hidden = !SUB.manageLink;
+    if (SUB.manageLink) manage.href = SUB.manageLink;
+  }
+  $('#premiumBtn').addEventListener('click', () => { refreshPremium(); $('#premiumDialog').showModal(); });
+  $('#premiumClose').addEventListener('click', () => $('#premiumDialog').close());
+  $('#premiumDialog').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+  $('#subscribeBtn').addEventListener('click', () => { if (SUB.paymentLink) window.location.href = SUB.paymentLink; });
+  // Stripe can send people back to "...?subscribed=1" after paying.
+  if (new URLSearchParams(location.search).has('subscribed')) {
+    setTimeout(() => toast(t('thanks')), 600);
+    history.replaceState(null, '', location.pathname);
+  }
+
   // ---------- Language ----------
   function refreshLangButton() { $('#langBtn').textContent = I18N.lang === 'es' ? 'EN' : 'ES'; }
   $('#langBtn').addEventListener('click', () => {
     I18N.setLang(I18N.lang === 'es' ? 'en' : 'es');
     refreshLangButton();
     labelBasemaps();
+    refreshPremium();
     buildTypeControls();
     renderEvents();
     if (activeTab === 'report') drawReportDraft();

@@ -25,6 +25,7 @@
     <button class="icon-btn" id="locateBtn" data-i18n-title="myLocation" title="Mi ubicación" aria-label="Mi ubicación">
       <svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="2" fill="none"/></svg>
     </button>
+    <button class="icon-btn premium-btn" id="premiumBtn" data-i18n-title="premium" title="Premium" aria-label="Premium">★</button>
     <button class="lang-btn" id="langBtn" aria-label="Language">EN</button>
   </header>
 
@@ -107,11 +108,28 @@
       </section>
     </aside>
 
+    <dialog class="modal" id="premiumDialog" aria-labelledby="premiumTitle">
+      <button class="modal-close" id="premiumClose" aria-label="Cerrar">×</button>
+      <div class="modal-star">★</div>
+      <h2 id="premiumTitle" data-i18n="premiumTitle">Mapa Cívico Premium</h2>
+      <p class="price"><strong id="premiumPrice">3 €</strong> <span data-i18n="perMonth">/ mes</span></p>
+      <p data-i18n="premiumIntro">Apoya el proyecto y ayuda a mantener el mapa en funcionamiento.</p>
+      <ul class="perks">
+        <li data-i18n="perk1">Apoyas el desarrollo y los costes del servicio</li>
+        <li data-i18n="perk2">Próximamente: alertas en tiempo real para tu zona</li>
+        <li data-i18n="perk3">Próximamente: notificaciones de cortes en tus rutas</li>
+      </ul>
+      <button class="primary" id="subscribeBtn" data-i18n="subscribe">Suscribirme</button>
+      <a class="manage-link" id="manageLink" target="_blank" rel="noopener" hidden data-i18n="manageSub">Gestionar mi suscripción</a>
+      <p class="hint small" data-i18n="premiumNote">Pago seguro con Stripe. Cancela cuando quieras.</p>
+    </dialog>
+
     <div class="pick-banner" id="pickBanner" hidden></div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </main>
 
   <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="js/config.js"></script>
   <script src="js/i18n.js"></script>
   <script src="js/data.js"></script>
   <script src="js/geo.js"></script>

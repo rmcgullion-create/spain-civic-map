@@ -20,6 +20,12 @@ python3 -m http.server 8000
 
 Any static host works, GitHub Pages included: enable Pages on this branch, root folder (`.nojekyll` is already in place).
 
+## Subscription
+
+The ★ button opens a Premium screen (3 €/month). To start taking payments, create a subscription **Payment Link** in Stripe and paste it into `paymentLink` in `js/config.js`. Until then the button reads "available soon". Set the link's after-payment redirect to the site URL plus `?subscribed=1` to show a thank-you message.
+
+No feature is locked behind the subscription yet: checking who has paid requires user accounts and a server, which this static app does not have.
+
 ## Data
 
 The bundled events in `js/data.js` are **demo data**, with dates generated relative to the current time. To use real data, set `REMOTE_URL` in `js/data.js` to a JSON file or endpoint that returns an array of events:
