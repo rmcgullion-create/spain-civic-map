@@ -514,7 +514,7 @@
   });
 
   // ---------- Premium subscription ----------
-  // Payments are handled by a Stripe Payment Link set in js/config.js. No feature is
+  // Payments are handled by a PayPal subscription link set in js/config.js. No feature is
   // locked behind it yet: verifying who has paid needs user accounts and a server.
   const SUB = (window.APP_CONFIG && window.APP_CONFIG.subscription) || {};
   function refreshPremium() {
@@ -530,7 +530,7 @@
   $('#premiumClose').addEventListener('click', () => $('#premiumDialog').close());
   $('#premiumDialog').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
   $('#subscribeBtn').addEventListener('click', () => { if (SUB.paymentLink) window.location.href = SUB.paymentLink; });
-  // Stripe can send people back to "...?subscribed=1" after paying.
+  // PayPal can send people back to "...?subscribed=1" after paying.
   if (new URLSearchParams(location.search).has('subscribed')) {
     setTimeout(() => toast(t('thanks')), 600);
     history.replaceState(null, '', location.pathname);

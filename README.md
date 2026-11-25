@@ -22,7 +22,7 @@ Any static host works, GitHub Pages included: enable Pages on this branch, root 
 
 ## Subscription
 
-The ★ button opens a Premium screen (3 €/month). To start taking payments, create a subscription **Payment Link** in Stripe and paste it into `paymentLink` in `js/config.js`. Until then the button reads "available soon". Set the link's after-payment redirect to the site URL plus `?subscribed=1` to show a thank-you message.
+The ★ button opens a Premium screen (3 €/month). To start taking payments, create a 3 €/month subscription plan in a PayPal Business account and paste its subscribe link into `paymentLink` in `js/config.js`. Until then the button reads "available soon". Set the plan's return URL to the site URL plus `?subscribed=1` to show a thank-you message.
 
 No feature is locked behind the subscription yet: checking who has paid requires user accounts and a server, which this static app does not have.
 
