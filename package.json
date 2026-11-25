@@ -1,0 +1,17 @@
+{
+  "name": "spain-civic-map",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mapa Cívico: protests, blocked roads, stores, natural disasters and warnings in Spain.",
+  "scripts": {
+    "build": "node scripts/build-www.js",
+    "ios": "npm run build && cap sync ios && cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^8.6.2",
+    "@capacitor/ios": "^8.6.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.2"
+  }
+}

@@ -517,6 +517,10 @@
   // Payments are handled by a PayPal subscription link set in js/config.js. No feature is
   // locked behind it yet: verifying who has paid needs user accounts and a server.
   const SUB = (window.APP_CONFIG && window.APP_CONFIG.subscription) || {};
+  // Inside the App Store / Google Play apps, subscriptions must use the stores' own
+  // payment systems, so the web payment link is hidden there.
+  const isNativeApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  if (isNativeApp) $('#premiumBtn').hidden = true;
   function refreshPremium() {
     $('#premiumPrice').textContent = SUB.price || '3 €';
     const btn = $('#subscribeBtn');

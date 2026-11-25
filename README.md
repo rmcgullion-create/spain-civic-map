@@ -20,6 +20,19 @@ python3 -m http.server 8000
 
 Any static host works, GitHub Pages included: enable Pages on this branch, root folder (`.nojekyll` is already in place).
 
+## iPhone app (App Store)
+
+The `ios/` folder is an Xcode project generated with [Capacitor](https://capacitorjs.com) that wraps the web app. On a Mac with Xcode and Node.js installed:
+
+```bash
+npm install
+npm run ios     # copies the web app into the project and opens Xcode
+```
+
+In Xcode, select the **App** target, open **Signing & Capabilities**, choose your Apple Developer team, then press Run. The bundle ID is `com.mapacivico.app` (change it in `capacitor.config.json` and in Xcode before the first upload if you want a different one). Run `npm run ios` again after any change to the web files.
+
+The Premium button is hidden inside the native app, because App Store subscriptions must use Apple's In-App Purchase.
+
 ## Subscription
 
 The ★ button opens a Premium screen (3 €/month). To start taking payments, create a 3 €/month subscription plan in a PayPal Business account and paste its subscribe link into `paymentLink` in `js/config.js`. Until then the button reads "available soon". Set the plan's return URL to the site URL plus `?subscribed=1` to show a thank-you message.

@@ -1,0 +1,10 @@
+{
+  "appId": "com.mapacivico.app",
+  "appName": "Mapa Cívico",
+  "webDir": "www",
+  "backgroundColor": "#0f1115",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0f1115"
+  }
+}
