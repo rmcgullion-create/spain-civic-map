@@ -1,0 +1,9 @@
+# Netlify hosting: builds the web app into www/ and publishes only that folder.
+[build]
+  command = "npm run build"
+  publish = "www"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
