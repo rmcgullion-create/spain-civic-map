@@ -47,9 +47,9 @@
     maxZoom: 19, attribution: ATTRIB, className,
   });
   const basemaps = { dark: osm('tiles-dark'), streets: osm('') };
-  let baseKey = 'dark';
-  try { baseKey = localStorage.getItem('basemap') || 'dark'; } catch (_) { /* ignore */ }
-  (basemaps[baseKey] || basemaps.dark).addTo(map);
+  let baseKey = 'streets'; // light, colourful street map by default
+  try { baseKey = localStorage.getItem('basemap.v2') || 'streets'; } catch (_) { /* ignore */ }
+  (basemaps[baseKey] || basemaps.streets).addTo(map);
   const layerControl = L.control.layers({}, {}, { position: 'topright' }).addTo(map);
   function labelBasemaps() {
     Object.entries(basemaps).forEach(([k, l]) => { layerControl.removeLayer(l); layerControl.addBaseLayer(l, t('base_' + k)); });
@@ -57,14 +57,24 @@
   labelBasemaps();
   map.on('baselayerchange', e => {
     const k = Object.keys(basemaps).find(key => basemaps[key] === e.layer);
-    try { localStorage.setItem('basemap', k); } catch (_) { /* ignore */ }
+    try { localStorage.setItem('basemap.v2', k); } catch (_) { /* ignore */ }
   });
 
-  const syncZoomClass = () => map.getContainer().classList.toggle('zoom-far', map.getZoom() < 11);
-  map.on('zoomend', syncZoomClass);
-  syncZoomClass();
-
-  const eventsLayer = L.layerGroup().addTo(map);
+  const eventsLayer = L.layerGroup().addTo(map); // lines and areas
+  // Pins are grouped into numbered bubbles when zoomed out. A bubble is red when it
+  // contains something that blocks travel (protest, blocked road, disaster), blue otherwise.
+  const pinsLayer = L.markerClusterGroup({
+    showCoverageOnHover: false, maxClusterRadius: 55, spiderfyOnMaxZoom: true,
+    iconCreateFunction: cluster => {
+      const kids = cluster.getAllChildMarkers();
+      const alert = kids.some(m => TYPES[m.options.evType]?.blocks);
+      const n = kids.length, size = n < 10 ? 38 : n < 50 ? 44 : 52;
+      return L.divIcon({
+        className: '', iconSize: [size, size], iconAnchor: [size / 2, size / 2],
+        html: `<div class="cluster ${alert ? 'alert' : ''}" style="width:${size}px;height:${size}px">${n}</div>`,
+      });
+    },
+  }).addTo(map);
   const routeLayer = L.layerGroup().addTo(map);
   const endpointsLayer = L.layerGroup().addTo(map);
   const reportLayer = L.layerGroup().addTo(map);
@@ -145,20 +155,23 @@
       L.circle(p, { radius, color, weight: T.area ? 2 : 1, fillOpacity: T.area ? .16 : .12, dashArray: ev.type === 'warning' ? '6 6' : null }).addTo(group);
     }
     const size = T.small ? 24 : 30;
-    L.marker(p, {
+    const marker = L.marker(p, {
+      evType: ev.type,
       icon: L.divIcon({
         className: '', iconSize: [size, size], iconAnchor: [size / 2, size / 2],
         html: `<div class="pin ${T.small ? 'small' : ''} ${isLive(ev) ? 'live' : ''}" style="--c:${color}">${T.icon}</div>`,
       }),
       keyboard: true, title: ev.title, zIndexOffset: T.small ? 0 : 500,
-    }).addTo(group);
-    group.bindPopup(popupHtml(ev));
-    group.addTo(eventsLayer);
-    eventLayers.set(ev.id, group);
+    });
+    const html = popupHtml(ev);
+    marker.bindPopup(html).addTo(pinsLayer);
+    group.bindPopup(html).addTo(eventsLayer);
+    eventLayers.set(ev.id, { group, marker });
   }
 
   function renderEvents() {
     eventsLayer.clearLayers();
+    pinsLayer.clearLayers();
     eventLayers.clear();
     const list = filteredEvents();
     list.forEach(drawEvent);
@@ -181,10 +194,13 @@
   }
 
   function focusEvent(id) {
-    const layer = eventLayers.get(id);
-    if (!layer) return;
-    map.fitBounds(layer.getBounds().pad(0.6), { maxZoom: 16 });
-    layer.openPopup();
+    const entry = eventLayers.get(id);
+    if (!entry) return;
+    const { group, marker } = entry;
+    const bounds = L.latLngBounds([marker.getLatLng()]);
+    if (group.getLayers().length) bounds.extend(group.getBounds());
+    map.fitBounds(bounds.pad(0.6), { maxZoom: 16, animate: false });
+    pinsLayer.zoomToShowLayer(marker, () => marker.openPopup());
     if (window.innerWidth <= 720) setSheet('collapsed');
   }
 

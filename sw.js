@@ -1,9 +1,10 @@
 /* Offline support: cache the app shell, network-first for app files, cache map tiles as visited. */
-const VERSION = 'v5';
+const VERSION = 'v6';
 const SHELL = [
   './', 'index.html', 'css/styles.css', 'manifest.webmanifest',
   'js/config.js', 'js/i18n.js', 'js/data.js', 'js/geo.js', 'js/routing.js', 'js/app.js',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css',
+  'vendor/markercluster/leaflet.markercluster.js', 'vendor/markercluster/MarkerCluster.css',
   'icons/icon.svg', 'icons/icon-192.png',
 ];
 

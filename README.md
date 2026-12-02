@@ -73,4 +73,4 @@ Possible real sources include city open-data portals (for example the Madrid and
 
 These public services have fair-use policies. For heavy traffic, run your own instances or use a commercial provider by changing the URLs in `js/app.js` and `js/routing.js`.
 
-Leaflet 1.9.4 is vendored in `vendor/leaflet` (BSD-2-Clause).
+Leaflet 1.9.4 is vendored in `vendor/leaflet` (BSD-2-Clause) and Leaflet.markercluster 1.5.3 in `vendor/markercluster` (MIT).

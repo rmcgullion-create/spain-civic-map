@@ -227,7 +227,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 .report-form select { width: 100%; height: 38px; }
 
 /* Stores only show once zoomed into a city */
-.zoom-far .pin.small { display: none; }
+
 @media (max-width: 720px) {
   .leaflet-bottom { transition: bottom .25s ease; }
   main:has(.panel.collapsed) .leaflet-bottom { bottom: 104px; }
@@ -258,3 +258,10 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 .perks li { margin: 5px 0; }
 .primary:disabled { cursor: not-allowed; }
 .manage-link { display: block; margin-top: 12px; color: #8ab4f8; font-size: 13px; }
+
+/* Numbered cluster bubbles */
+.cluster {
+  display: grid; place-items: center; border-radius: 50%; color: #fff; font: 700 14px/1 system-ui, sans-serif;
+  background: #2a3cf0; box-shadow: 0 0 0 7px rgba(42, 60, 240, .32), 0 2px 8px rgba(0, 0, 0, .35); cursor: pointer;
+}
+.cluster.alert { background: #e53935; box-shadow: 0 0 0 7px rgba(229, 57, 53, .32), 0 2px 8px rgba(0, 0, 0, .35); }
