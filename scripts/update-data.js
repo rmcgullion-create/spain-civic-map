@@ -245,6 +245,8 @@ const EUROPE = [
 
 function parseMeteoCountry(xml, now, [slug, nameEs, nameEn, lat, lng]) {
   const groups = new Map();
+  const located = [];
+  const seen = new Set();
   for (const entry of xml.match(/<entry>[\s\S]*?<\/entry>/g) || []) {
     if (tag(entry, 'status') !== 'Actual' || tag(entry, 'message_type') === 'Cancel') continue;
     const title = tag(entry, 'title') || '';
@@ -253,6 +255,29 @@ function parseMeteoCountry(xml, now, [slug, nameEs, nameEn, lat, lng]) {
     if (!level || !(expires > now)) continue;
     const ph = PHENOMENON.find(p => p[0].test(title)) || [null, 'fenómenos adversos', 'severe weather'];
     const key = `${level[1]}-${ph[2]}`;
+    // Some countries (the UK, Sweden…) include each area's outline: those get their own pin in the right place.
+    const outline = (entry.match(/<cap:polygon>([^<]+)</) || [])[1];
+    if (outline && located.length < 80) {
+      const pts = outline.trim().split(/\s+/).map(c => c.split(',').map(Number)).filter(c => Number.isFinite(c[0]) && Number.isFinite(c[1]));
+      const area = tag(entry, 'areaDesc') || nameEn;
+      const id = `meteo-${slug}-${key}-${area}`.replace(/[^A-Za-z0-9]+/g, '-').slice(0, 90);
+      if (pts.length && !seen.has(id)) {
+        seen.add(id);
+        const spanKm = Math.max(...pts.map(c => c[0])) - Math.min(...pts.map(c => c[0]));
+        located.push({
+          id, type: level[2] === 3 ? 'disaster' : 'warning', source: 'meteoalarm', blocks: false,
+          title: `Aviso ${level[0]} por ${ph[1]}: ${area}`, title_en: `${level[1]} warning for ${ph[2]}: ${area}`,
+          description: `${nameEs}. Fuente: servicio meteorológico nacional (MeteoAlarm).`,
+          description_en: `${nameEn}. Source: national weather service (MeteoAlarm).`,
+          city: nameEs,
+          start: new Date(Math.min(new Date(tag(entry, 'onset') || tag(entry, 'effective') || now).getTime(), now)).toISOString(),
+          end: new Date(expires).toISOString(),
+          point: [round(pts.reduce((t, c) => t + c[0], 0) / pts.length), round(pts.reduce((t, c) => t + c[1], 0) / pts.length)],
+          radius: Math.round(Math.max(2000, Math.min(60000, spanKm * 111000 / 2))),
+        });
+      }
+      if (pts.length) continue;
+    }
     const g = groups.get(key) || { level, ph, areas: new Set(), start: Infinity, end: 0 };
     g.areas.add(tag(entry, 'areaDesc') || '');
     g.start = Math.min(g.start, new Date(tag(entry, 'onset') || tag(entry, 'effective') || now).getTime());
@@ -261,7 +286,7 @@ function parseMeteoCountry(xml, now, [slug, nameEs, nameEn, lat, lng]) {
   }
   // Most severe first, so the main pin sits on the country's centre and the rest ring around it.
   const sorted = [...groups.entries()].sort((a, b) => b[1].level[2] - a[1].level[2]);
-  return sorted.map(([key, g], i) => {
+  return located.concat(sorted.map(([key, g], i) => {
     const areas = [...g.areas].filter(Boolean);
     const shown = areas.slice(0, 6).join('; ');
     const more = areas.length - 6;
@@ -278,7 +303,7 @@ function parseMeteoCountry(xml, now, [slug, nameEs, nameEn, lat, lng]) {
       point: [round(lat + Math.sin(angle) * off), round(lng + Math.cos(angle) * off * 1.5)],
       radius: 60000,
     };
-  });
+  }));
 }
 
 async function fetchEurope(now) {
