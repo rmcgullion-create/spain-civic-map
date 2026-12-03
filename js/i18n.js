@@ -26,6 +26,10 @@ window.I18N = (() => {
       timeNow: 'Ahora', timeToday: 'Hoy', timeWeek: 'Próximos 7 días', timeAll: 'Todo',
       demoNotice: 'Datos de demostración. Consulta siempre fuentes oficiales (DGT, ayuntamientos, Delegación del Gobierno).',
       eventCount: n => `${n} elemento${n === 1 ? '' : 's'} con estos filtros`,
+      liveNotice: (time, hours) => `Datos en vivo de DGT y AEMET · actualizado ${time}.` +
+        (hours >= 2 ? ` ⚠ Hace ${hours} h que no se actualizan.` : '') +
+        ' Protestas y tiendas: solo reportes de usuarios.',
+      moreItems: n => `… y ${n} más. Acerca el mapa o usa los filtros.`,
       noEvents: 'No hay eventos para estos filtros.',
       live: 'En curso', userReport: 'Tu reporte',
       from: 'Origen', to: 'Destino', fromPh: 'Dirección o toca el mapa', toPh: 'Dirección o toca el mapa',
@@ -81,6 +85,10 @@ window.I18N = (() => {
       timeNow: 'Now', timeToday: 'Today', timeWeek: 'Next 7 days', timeAll: 'All',
       demoNotice: 'Demo data. Always check official sources (DGT, city councils, Government Delegation).',
       eventCount: n => `${n} item${n === 1 ? '' : 's'} match these filters`,
+      liveNotice: (time, hours) => `Live data from DGT and AEMET · updated ${time}.` +
+        (hours >= 2 ? ` ⚠ Not refreshed for ${hours} h.` : '') +
+        ' Protests and stores: user reports only.',
+      moreItems: n => `… and ${n} more. Zoom the map or use the filters.`,
       noEvents: 'No events match these filters.',
       live: 'Live', userReport: 'Your report',
       from: 'From', to: 'To', fromPh: 'Address or tap the map', toPh: 'Address or tap the map',

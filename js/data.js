@@ -177,27 +177,39 @@ window.DataStore = (() => {
   }
 
   /**
-   * URL of a real event feed (JSON array of events, or { events: [...] }).
-   * When set and non-empty, it replaces the demo data. Example: 'data/events.json'.
+   * Live event feed, rebuilt on a schedule by scripts/update-data.js from DGT and AEMET.
+   * Shape: { generated: ISO date, sources: [...], events: [...] }.
+   * If it can't be loaded, the app falls back to the demo data above.
    */
-  const REMOTE_URL = null;
-
-  async function loadRemoteEvents() {
-    if (!REMOTE_URL) return [];
-    try {
-      const res = await fetch(REMOTE_URL, { cache: 'no-cache' });
-      if (!res.ok) return [];
-      const json = await res.json();
-      return (Array.isArray(json) ? json : json.events || []).map(e => ({ ...e, source: 'remote' }));
-    } catch (_) {
-      return [];
-    }
-  }
+  const REMOTE_URL = 'data/events.json';
 
   let remote = [];
+  let generated = null;
+
+  async function loadRemoteEvents() {
+    if (!REMOTE_URL) return;
+    try {
+      const res = await fetch(REMOTE_URL, { cache: 'no-cache' });
+      if (!res.ok) return;
+      const json = await res.json();
+      const list = Array.isArray(json) ? json : json.events || [];
+      if (!list.length) return;
+      remote = list.map(e => ({ ...e, source: e.source || 'remote' }));
+      generated = json.generated || null;
+    } catch (_) { /* keep whatever we had */ }
+  }
+
+  // Feed events carry Spanish text plus optional *_en versions.
+  const localize = e => (I18N.lang === 'en' && (e.title_en || e.description_en))
+    ? { ...e, title: e.title_en || e.title, description: e.description_en || e.description }
+    : e;
+
   return {
-    async init() { remote = await loadRemoteEvents(); },
-    all() { return [...(remote.length ? remote : DEMO_EVENTS), ...loadUserEvents()]; },
+    /** Loads (or reloads) the live feed. */
+    async init() { await loadRemoteEvents(); },
+    /** { live, generated }: whether real data is showing and when it was built. */
+    meta() { return { live: remote.length > 0, generated }; },
+    all() { return [...(remote.length ? remote.map(localize) : DEMO_EVENTS), ...loadUserEvents()]; },
     addUserEvent(ev) {
       const list = loadUserEvents();
       list.push({ ...ev, id: 'user-' + Date.now(), source: 'user' });

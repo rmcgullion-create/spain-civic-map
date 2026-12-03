@@ -177,9 +177,25 @@
     list.forEach(drawEvent);
 
     $('#eventCount').textContent = t('eventCount', list.length);
+    const meta = DataStore.meta();
+    const notice = $('#dataNotice');
+    if (meta.live && meta.generated) {
+      const when = new Date(meta.generated);
+      const locale = I18N.lang === 'es' ? 'es-ES' : 'en-GB';
+      const sameDay = when.toDateString() === new Date().toDateString();
+      const time = new Intl.DateTimeFormat(locale, sameDay
+        ? { hour: '2-digit', minute: '2-digit' }
+        : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(when);
+      notice.textContent = t('liveNotice', time, Math.floor((Date.now() - when) / 3600e3));
+      notice.style.borderLeftColor = 'var(--safe)';
+    } else {
+      notice.textContent = t('demoNotice');
+      notice.style.borderLeftColor = '';
+    }
     const ul = $('#eventList');
     ul.innerHTML = list.length ? '' : `<li class="hint">${t('noEvents')}</li>`;
-    for (const ev of list) {
+    const LIST_MAX = 150; // the map shows everything; the list stays short enough to scroll
+    for (const ev of list.slice(0, LIST_MAX)) {
       const li = document.createElement('li');
       li.className = 'event-item';
       li.tabIndex = 0;
@@ -189,6 +205,12 @@
       const focus = () => focusEvent(ev.id);
       li.addEventListener('click', focus);
       li.addEventListener('keydown', e => { if (e.key === 'Enter') focus(); });
+      ul.appendChild(li);
+    }
+    if (list.length > LIST_MAX) {
+      const li = document.createElement('li');
+      li.className = 'hint';
+      li.textContent = t('moreItems', list.length - LIST_MAX);
       ul.appendChild(li);
     }
   }
@@ -582,6 +604,8 @@
     map.on('popupopen', () => { popupOpen = true; });
     map.on('popupclose', () => { popupOpen = false; });
     setInterval(() => { if (!popupOpen) renderEvents(); }, 60e3);
+    // Pick up fresh live data every 5 minutes.
+    setInterval(async () => { await DataStore.init(); if (!popupOpen) renderEvents(); }, 5 * 60e3);
   })();
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {

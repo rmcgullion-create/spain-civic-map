@@ -41,27 +41,14 @@ No feature is locked behind the subscription yet: checking who has paid requires
 
 ## Data
 
-The bundled events in `js/data.js` are **demo data**, with dates generated relative to the current time. To use real data, set `REMOTE_URL` in `js/data.js` to a JSON file or endpoint that returns an array of events:
+The map shows **live official data** from `data/events.json`, which `scripts/update-data.js` rebuilds from:
 
-```json
-[
-  {
-    "id": "mad-123",
-    "type": "closure",
-    "title": "Corte de Gran Vía",
-    "description": "…",
-    "city": "Madrid",
-    "start": "2026-11-24T09:00:00+01:00",
-    "end": "2026-11-24T21:00:00+01:00",
-    "path": [[40.4234, -3.7122], [40.4200, -3.7058]],
-    "radius": 30
-  }
-]
-```
+- **DGT** road incidents (DATEX II feed): full road closures become *blocked roads*; rockfalls, floods and fires become *natural disasters*; accidents, obstacles, fog, ice and similar become *warnings*. Routine lane-level roadworks are skipped.
+- **AEMET** weather warnings (via the MeteoAlarm feed), grouped per province. Red-level warnings are shown as *natural disasters*.
 
-`type` is one of `demonstration`, `closure`, `store_open`, `store_closed`, `disaster`, `warning`. Stores have no `start`/`end` (optional `hours` text instead). Use `point` (`[lat, lng]`) for a gathering point and/or `path` for a march route or closed street. `radius` is the disruption buffer in metres.
+The workflow `.github/workflows/update-data.yml` runs the script every 30 minutes and commits the result. GitHub only runs scheduled workflows from the repository's **default branch**, so it starts once this code is merged there. To refresh by hand: `node scripts/update-data.js`.
 
-Possible real sources include city open-data portals (for example the Madrid and Barcelona traffic-incident feeds), DGT DATEX II incidents, and Government Delegation announcements.
+Protests and store status have no official feed; those categories show user reports only. If the data file can't be loaded, the app falls back to the demo events in `js/data.js`.
 
 ## Third-party services
 
