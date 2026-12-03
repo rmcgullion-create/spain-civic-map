@@ -1,7 +1,7 @@
 # spain-civic-map
 Interactive mobile and web app showing natural disasters, warnings, blocked roads, protests and alternative routes on a world map. Road and weather detail currently covers Spain.
 
-**Mapa Cívico** is a static Progressive Web App with no build step. It runs in any modern browser and can be installed on a phone's home screen.
+**Ruvia** is a static Progressive Web App with no build step. It runs in any modern browser and can be installed on a phone's home screen.
 
 ## Features
 
@@ -29,7 +29,7 @@ npm install
 npm run ios     # copies the web app into the project and opens Xcode
 ```
 
-In Xcode, select the **App** target, open **Signing & Capabilities**, choose your Apple Developer team, then press Run. The bundle ID is `com.mapacivico.app` (change it in `capacitor.config.json` and in Xcode before the first upload if you want a different one). Run `npm run ios` again after any change to the web files.
+In Xcode, select the **App** target, open **Signing & Capabilities**, choose your Apple Developer team, then press Run. The bundle ID is `com.ruvia.app` (change it in `capacitor.config.json` and in Xcode before the first upload if you want a different one). Run `npm run ios` again after any change to the web files.
 
 The Premium button is hidden inside the native app, because App Store subscriptions must use Apple's In-App Purchase.
 
@@ -67,3 +67,7 @@ Protests and store status have no official feed; those categories show user repo
 These public services have fair-use policies. For heavy traffic, run your own instances or use a commercial provider by changing the URLs in `js/app.js` and `js/routing.js`.
 
 Leaflet 1.9.4 is vendored in `vendor/leaflet` (BSD-2-Clause) and Leaflet.markercluster 1.5.3 in `vendor/markercluster` (MIT).
+
+## Licence
+
+© 2026 Ryan McGullion. All rights reserved. See `LICENSE`.

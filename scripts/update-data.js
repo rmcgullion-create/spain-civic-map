@@ -28,7 +28,7 @@ const USGS_URL = 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_
 const GDACS_URL = 'https://www.gdacs.org/xml/rss.xml';
 const EONET_URL = 'https://eonet.gsfc.nasa.gov/api/v3/events?status=open&days=10';
 const OUT = path.join(__dirname, '..', 'data', 'events.json');
-const UA = 'MapaCivico-data-updater/1.0';
+const UA = 'Ruvia-data-updater/1.0';
 
 // ---------- helpers ----------
 async function get(url) {

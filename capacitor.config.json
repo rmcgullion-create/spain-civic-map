@@ -1,6 +1,6 @@
 {
-  "appId": "com.mapacivico.app",
-  "appName": "Mapa Cívico",
+  "appId": "com.ruvia.app",
+  "appName": "Ruvia",
   "webDir": "www",
   "backgroundColor": "#0f1115",
   "ios": {

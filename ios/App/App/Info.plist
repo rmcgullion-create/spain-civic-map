@@ -7,9 +7,9 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Mapa Cívico usa tu ubicación para centrar el mapa y calcular rutas desde donde estás.</string>
+	<string>Ruvia usa tu ubicación para centrar el mapa y calcular rutas desde donde estás.</string>
 	<key>CFBundleDisplayName</key>
-        <string>Mapa Cívico</string>
+        <string>Ruvia</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

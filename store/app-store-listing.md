@@ -1,4 +1,4 @@
-# App Store listing: Mapa Cívico
+# App Store listing: Ruvia
 
 Text to paste into App Store Connect when creating the app. Limits are Apple's character limits.
 
@@ -6,9 +6,9 @@ Text to paste into App Store Connect when creating the app. Limits are Apple's c
 
 | Field | Value |
 |---|---|
-| Name (30) | Mapa Cívico |
+| Name (30) | Ruvia |
 | Subtitle (30) | Cortes, avisos y rutas seguras |
-| Bundle ID | `com.mapacivico.app` |
+| Bundle ID | `com.ruvia.app` |
 | Primary language | Spanish (Spain) |
 | Primary category | Navigation |
 | Secondary category | Travel |
@@ -21,7 +21,7 @@ Terremotos, inundaciones e incendios de todo el mundo, más carreteras cortadas 
 
 ## Description
 
-Mapa Cívico reúne en un solo mapa mundial los desastres naturales en curso y, en España, todo lo que puede complicar tu desplazamiento.
+Ruvia reúne en un solo mapa mundial los desastres naturales en curso y, en España, todo lo que puede complicar tu desplazamiento.
 
 QUÉ MUESTRA
 • En todo el mundo: terremotos, inundaciones, incendios forestales, ciclones y volcanes (USGS, GDACS, NASA).
@@ -41,7 +41,7 @@ PENSADA PARA SER CLARA
 FUENTES
 Desastres naturales: USGS, GDACS y NASA EONET. Datos de tráfico: Dirección General de Tráfico (DGT). Avisos meteorológicos: AEMET, a través de MeteoAlarm. Mapa: © colaboradores de OpenStreetMap.
 
-Mapa Cívico es una app independiente y no está afiliada a la DGT, AEMET ni a ningún organismo público. Consulta siempre las fuentes oficiales antes de tomar decisiones importantes.
+Ruvia es una app independiente y no está afiliada a la DGT, AEMET ni a ningún organismo público. Consulta siempre las fuentes oficiales antes de tomar decisiones importantes.
 
 ## Keywords (100, comma separated)
 
@@ -52,7 +52,7 @@ tráfico,carreteras,cortes,DGT,avisos,AEMET,rutas,mapa,incidencias,alertas,Espa�
 | Field | Value |
 |---|---|
 | Support URL | https://rmcgullion-create.github.io/spain-civic-map/ |
-| Privacy Policy URL | https://rmcgullion-create.github.io/spain-civic-map/privacy.html (page still to be written: needs the owner name and a contact email) |
+| Privacy Policy URL | https://rmcgullion-create.github.io/spain-civic-map/privacy.html |
 
 ## App Privacy answers ("nutrition label")
 
@@ -62,7 +62,7 @@ tráfico,carreteras,cortes,DGT,avisos,AEMET,rutas,mapa,incidencias,alertas,Espa�
 
 ## Notes for the reviewer (App Review Information)
 
-Mapa Cívico is a native-packaged map app showing worldwide natural disasters (USGS, GDACS, NASA EONET) plus official Spanish road incidents (DGT open data) and weather warnings (AEMET via MeteoAlarm), refreshed every 30 minutes, with routing that avoids active closures. No account is needed. User reports are stored on the device only and are not shared with other users, so there is no user-generated content to moderate. The app has no in-app purchases.
+Ruvia is a native-packaged map app showing worldwide natural disasters (USGS, GDACS, NASA EONET) plus official Spanish road incidents (DGT open data) and weather warnings (AEMET via MeteoAlarm), refreshed every 30 minutes, with routing that avoids active closures. No account is needed. User reports are stored on the device only and are not shared with other users, so there is no user-generated content to moderate. The app has no in-app purchases.
 
 ## Screenshots
 
