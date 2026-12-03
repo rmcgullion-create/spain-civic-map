@@ -1,0 +1,237 @@
+#!/usr/bin/env node
+/*
+ * Builds data/events.json from official live sources:
+ *   - DGT (Dirección General de Tráfico) road incidents, DATEX II feed
+ *   - AEMET weather warnings, via the MeteoAlarm feed for Spain
+ *
+ * Run with:  node scripts/update-data.js
+ * The GitHub Actions workflow in .github/workflows/update-data.yml runs it on a schedule.
+ * No dependencies: needs Node 18+ (built-in fetch).
+ */
+const fs = require('fs');
+const path = require('path');
+
+const DGT_URL = 'https://nap.dgt.es/datex2/v3/dgt/SituationPublication/datex2_v37.xml';
+const METEO_URL = 'https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-spain';
+const OUT = path.join(__dirname, '..', 'data', 'events.json');
+const UA = 'MapaCivico-data-updater/1.0';
+
+// ---------- helpers ----------
+async function get(url) {
+  const res = await fetch(url, { headers: { 'User-Agent': UA }, redirect: 'follow' });
+  if (!res.ok) throw new Error(`${url} -> HTTP ${res.status}`);
+  return res.text();
+}
+const unescape = s => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+// First value of <prefix:name>…</prefix:name> inside an XML fragment.
+function tag(xml, name) {
+  const m = xml.match(new RegExp(`<(?:[a-z0-9]+:)?${name}>([^<]*)<`));
+  return m ? unescape(m[1].trim()) : null;
+}
+const round = n => Math.round(n * 1e5) / 1e5;
+
+// ---------- DGT road incidents ----------
+// What each DATEX value means, in Spanish and English.
+const CAUSE = {
+  roadworks: ['obras', 'roadworks'],
+  accident: ['accidente', 'accident'],
+  vehicleStuck: ['vehículo averiado u obstáculo', 'broken-down vehicle'],
+  vehicleOnFire: ['vehículo incendiado', 'vehicle on fire'],
+  vehicleCarryingHazardousMaterials: ['vehículo con mercancías peligrosas', 'vehicle carrying hazardous goods'],
+  objectOnTheRoad: ['obstáculo en la calzada', 'object on the road'],
+  rockfalls: ['desprendimientos', 'rockfall'],
+  flooding: ['inundación', 'flooding'],
+  landslips: ['corrimiento de tierras', 'landslide'],
+  avalanches: ['alud', 'avalanche'],
+  fallenTrees: ['árboles caídos', 'fallen trees'],
+  forestFire: ['incendio forestal', 'forest fire'],
+  grassFire: ['incendio', 'fire'],
+  seriousFire: ['incendio', 'fire'],
+  smokeOrFumes: ['humo', 'smoke'],
+  stormDamage: ['daños por temporal', 'storm damage'],
+  fog: ['niebla', 'fog'],
+  frost: ['hielo', 'ice'],
+  snowfall: ['nieve', 'snow'],
+  heavyRain: ['lluvia intensa', 'heavy rain'],
+  strongWinds: ['viento fuerte', 'strong wind'],
+  damagedRoadSurface: ['firme en mal estado', 'damaged road surface'],
+};
+const NATURAL = new Set(['rockfalls', 'flooding', 'landslips', 'avalanches', 'fallenTrees', 'forestFire', 'grassFire', 'seriousFire', 'stormDamage']);
+const CLOSED = new Set(['roadClosed', 'carriagewayClosures']);
+
+function detailedCause(rec) {
+  const m = rec.match(/<sit:detailedCauseType>\s*<sit:[A-Za-z]+>([^<]+)</);
+  if (m) return m[1];
+  // Records without a <cause> block describe themselves directly.
+  for (const t of ['environmentalObstructionType', 'poorEnvironmentType', 'accidentType', 'vehicleObstructionType', 'obstructionType', 'infrastructureDamageType']) {
+    const v = tag(rec, t);
+    if (v) return v;
+  }
+  return tag(rec, 'causeType');
+}
+
+function parseDgt(xml, now) {
+  const events = [];
+  const records = xml.match(/<sit:situationRecord [\s\S]*?<\/sit:situationRecord>/g) || [];
+  for (const rec of records) {
+    const id = (rec.match(/<sit:situationRecord [^>]*\bid="([^"]+)"/) || [])[1];
+    if (!id || tag(rec, 'validityStatus') !== 'active') continue;
+
+    const mgmt = tag(rec, 'roadOrCarriagewayOrLaneManagementType');
+    const cause = detailedCause(rec);
+    const closed = CLOSED.has(mgmt);
+    const natural = NATURAL.has(cause);
+    // Keep full closures, natural hazards and unexpected incidents. Routine roadworks
+    // that only narrow or close a lane are skipped: there are hundreds and they rarely block travel.
+    if (!closed && !natural && (cause === 'roadworks' || !CAUSE[cause])) continue;
+
+    const pts = [...rec.matchAll(/<loc:latitude>([-\d.]+)<\/loc:latitude>\s*<loc:longitude>([-\d.]+)<\/loc:longitude>/g)]
+      .map(m => [round(+m[1]), round(+m[2])])
+      .filter(p => Number.isFinite(p[0]) && Number.isFinite(p[1]));
+    if (!pts.length) continue;
+
+    const road = tag(rec, 'roadName') || '';
+    const town = tag(rec, 'municipality') || '';
+    const province = tag(rec, 'province') || '';
+    const km = tag(rec, 'kilometerPoint');
+    const place = [town, province && province !== town ? province : ''].filter(Boolean).join(', ');
+    const [causeEs, causeEn] = CAUSE[cause] || ['incidencia', 'incident'];
+
+    const type = natural ? 'disaster' : closed ? 'closure' : 'warning';
+    const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+    const where = [road, place && `(${place})`].filter(Boolean).join(' ');
+    const title = closed
+      ? `Carretera cortada: ${where}`.trim()
+      : `${cap(causeEs)}: ${where}`.trim();
+    const title_en = closed
+      ? `Road closed: ${where}`.trim()
+      : `${cap(causeEn)}: ${where}`.trim();
+    const bits = (lang) => [
+      closed ? (lang === 'es' ? `Motivo: ${causeEs}.` : `Cause: ${causeEn}.`) : '',
+      mgmt === 'carriagewayClosures' ? (lang === 'es' ? 'Calzada cortada en un sentido.' : 'One carriageway closed.') : '',
+      mgmt === 'roadClosed' ? (lang === 'es' ? 'Corte total.' : 'Fully closed.') : '',
+      km ? `Km ${km}.` : '',
+      lang === 'es' ? 'Fuente: DGT.' : 'Source: DGT.',
+    ].filter(Boolean).join(' ');
+
+    const start = tag(rec, 'overallStartTime');
+    const end = tag(rec, 'overallEndTime');
+    const ev = {
+      id: 'dgt-' + id, type, source: 'dgt',
+      title, title_en, description: bits('es'), description_en: bits('en'),
+      city: place || road,
+      start: new Date(start || now).toISOString(),
+      // Open-ended incidents are assumed active until the next refresh says otherwise.
+      end: end ? new Date(end).toISOString() : new Date(now + 6 * 3600e3).toISOString(),
+      radius: type === 'disaster' ? 300 : type === 'closure' ? 30 : 150,
+    };
+    if (new Date(ev.end) < now) continue;
+    const distinct = pts.filter((p, i) => i === 0 || p[0] !== pts[0][0] || p[1] !== pts[0][1]);
+    // The feed only gives the two ends of a stretch. For long non-closure stretches a
+    // straight line across the map would be misleading, so those are shown as a pin.
+    const km2 = distinct.length > 1 ? Math.hypot((distinct[0][0] - distinct[1][0]) * 111, (distinct[0][1] - distinct[1][1]) * 85) : 0;
+    if (distinct.length > 1 && (type === 'closure' || km2 <= 3)) {
+      // DATEX lists "to" before "from": reverse so the line runs from -> to.
+      ev.path = distinct.slice(0, 2).reverse();
+      if (type !== 'closure') ev.point = ev.path[0];
+    } else {
+      ev.point = pts[pts.length - 1];
+      if (type === 'closure') ev.path = [pts[0], [round(pts[0][0] + 0.0004), round(pts[0][1] + 0.0004)]];
+    }
+    events.push(ev);
+  }
+  return events;
+}
+
+// ---------- AEMET weather warnings (MeteoAlarm) ----------
+// Province code (INE) -> [name, lat, lng]. Warnings are grouped and pinned per province.
+const PROVINCES = {
+  '01': ['Álava', 42.85, -2.67], '02': ['Albacete', 38.99, -1.86], '03': ['Alicante', 38.35, -0.49], '04': ['Almería', 36.84, -2.46],
+  '05': ['Ávila', 40.66, -4.70], '06': ['Badajoz', 38.88, -6.97], '07': ['Illes Balears', 39.57, 2.65], '08': ['Barcelona', 41.39, 2.17],
+  '09': ['Burgos', 42.34, -3.70], '10': ['Cáceres', 39.48, -6.37], '11': ['Cádiz', 36.53, -6.29], '12': ['Castellón', 39.99, -0.04],
+  '13': ['Ciudad Real', 38.99, -3.93], '14': ['Córdoba', 37.88, -4.78], '15': ['A Coruña', 43.36, -8.41], '16': ['Cuenca', 40.07, -2.14],
+  '17': ['Girona', 41.98, 2.82], '18': ['Granada', 37.18, -3.60], '19': ['Guadalajara', 40.63, -3.17], '20': ['Gipuzkoa', 43.32, -1.98],
+  '21': ['Huelva', 37.26, -6.95], '22': ['Huesca', 42.14, -0.41], '23': ['Jaén', 37.77, -3.79], '24': ['León', 42.60, -5.57],
+  '25': ['Lleida', 41.62, 0.62], '26': ['La Rioja', 42.47, -2.45], '27': ['Lugo', 43.01, -7.56], '28': ['Madrid', 40.42, -3.70],
+  '29': ['Málaga', 36.72, -4.42], '30': ['Murcia', 37.99, -1.13], '31': ['Navarra', 42.82, -1.64], '32': ['Ourense', 42.34, -7.86],
+  '33': ['Asturias', 43.36, -5.85], '34': ['Palencia', 42.01, -4.53], '35': ['Las Palmas', 28.12, -15.43], '36': ['Pontevedra', 42.43, -8.64],
+  '37': ['Salamanca', 40.97, -5.66], '38': ['Santa Cruz de Tenerife', 28.47, -16.25], '39': ['Cantabria', 43.46, -3.81], '40': ['Segovia', 40.95, -4.12],
+  '41': ['Sevilla', 37.39, -5.99], '42': ['Soria', 41.76, -2.47], '43': ['Tarragona', 41.12, 1.25], '44': ['Teruel', 40.34, -1.11],
+  '45': ['Toledo', 39.86, -4.02], '46': ['Valencia', 39.47, -0.38], '47': ['Valladolid', 41.65, -4.72], '48': ['Bizkaia', 43.26, -2.93],
+  '49': ['Zamora', 41.50, -5.75], '50': ['Zaragoza', 41.65, -0.89], '51': ['Ceuta', 35.89, -5.32], '52': ['Melilla', 35.29, -2.94],
+};
+const LEVEL = { Yellow: ['amarillo', 'Yellow', 1], Orange: ['naranja', 'Orange', 2], Red: ['rojo', 'Red', 3] };
+const PHENOMENON = [
+  [/rain.?flood/i, 'lluvias e inundaciones', 'rain and flooding'], [/flood/i, 'inundaciones', 'flooding'], [/rain/i, 'lluvias', 'rain'],
+  [/wind/i, 'viento', 'wind'], [/snow|ice/i, 'nieve o hielo', 'snow or ice'], [/thunder/i, 'tormentas', 'thunderstorms'],
+  [/fog/i, 'niebla', 'fog'], [/high.?temp|heat/i, 'temperaturas altas', 'high temperatures'],
+  [/low.?temp|cold/i, 'temperaturas bajas', 'low temperatures'], [/coast/i, 'fenómenos costeros', 'coastal event'],
+  [/forest|fire/i, 'riesgo de incendios', 'fire risk'], [/avalanche/i, 'aludes', 'avalanches'],
+];
+
+function parseMeteo(xml, now) {
+  const groups = new Map();
+  for (const entry of xml.match(/<entry>[\s\S]*?<\/entry>/g) || []) {
+    if (tag(entry, 'status') !== 'Actual' || tag(entry, 'message_type') === 'Cancel') continue;
+    const title = tag(entry, 'title') || '';
+    const level = LEVEL[(title.match(/^(Yellow|Orange|Red)\b/) || [])[1]];
+    // AEMET identifiers end "...ES.<timestamp>.<CCPPZZ>…": PP is the province code.
+    const prov = ((tag(entry, 'identifier') || '').match(/ES\.\d{12}\.\d{2}(\d{2})\d{2}/) || [])[1];
+    const expires = new Date(tag(entry, 'expires') || 0).getTime();
+    if (!level || !PROVINCES[prov] || !(expires > now)) continue;
+    const ph = PHENOMENON.find(p => p[0].test(title)) || [null, 'fenómenos adversos', 'severe weather'];
+    const key = `${prov}-${level[1]}-${ph[2]}`;
+    const g = groups.get(key) || { prov, level, ph, zones: new Set(), start: Infinity, end: 0 };
+    g.zones.add(tag(entry, 'areaDesc') || '');
+    g.start = Math.min(g.start, new Date(tag(entry, 'onset') || tag(entry, 'effective') || now).getTime());
+    g.end = Math.max(g.end, expires);
+    groups.set(key, g);
+  }
+  // Several warnings in one province are spread around its centre so the pins don't stack.
+  const perProvince = {};
+  return [...groups.entries()].map(([key, g]) => {
+    const [name, lat, lng] = PROVINCES[g.prov];
+    const n = perProvince[g.prov] = (perProvince[g.prov] || 0) + 1;
+    const angle = (n - 1) * 2.1, off = n === 1 ? 0 : 0.18;
+    const zones = [...g.zones].filter(Boolean).join('; ');
+    return {
+      id: 'aemet-' + key.replace(/\s+/g, '-'),
+      type: g.level[2] === 3 ? 'disaster' : 'warning', source: 'aemet',
+      title: `Aviso ${g.level[0]} por ${g.ph[1]}: ${name}`,
+      title_en: `${g.level[1]} warning for ${g.ph[2]}: ${name}`,
+      description: `Zonas: ${zones}. Fuente: AEMET (MeteoAlarm).`,
+      description_en: `Areas: ${zones}. Source: AEMET (MeteoAlarm).`,
+      city: name,
+      start: new Date(g.start).toISOString(), end: new Date(g.end).toISOString(),
+      point: [round(lat + Math.sin(angle) * off), round(lng + Math.cos(angle) * off)],
+      radius: 20000,
+    };
+  });
+}
+
+// ---------- main ----------
+(async () => {
+  const now = Date.now();
+  const sources = [];
+  let events = [];
+  for (const [name, url, parse] of [['DGT', DGT_URL, parseDgt], ['AEMET', METEO_URL, parseMeteo]]) {
+    try {
+      const list = parse(await get(url), now);
+      events = events.concat(list);
+      sources.push({ name, ok: true, count: list.length });
+      console.log(`${name}: ${list.length} events`);
+    } catch (err) {
+      sources.push({ name, ok: false, count: 0 });
+      console.error(`${name} failed: ${err.message}`);
+    }
+  }
+  if (!sources.some(s => s.ok)) {
+    console.error('All sources failed; keeping the existing data file.');
+    process.exit(1);
+  }
+  fs.mkdirSync(path.dirname(OUT), { recursive: true });
+  fs.writeFileSync(OUT, JSON.stringify({ generated: new Date(now).toISOString(), sources, events }));
+  const byType = {};
+  events.forEach(e => { byType[e.type] = (byType[e.type] || 0) + 1; });
+  console.log(`Wrote ${events.length} events to data/events.json`, byType);
+})();

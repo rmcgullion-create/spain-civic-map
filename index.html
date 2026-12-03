@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Mapa Cívico de España</title>
+  <meta name="description" content="Manifestaciones, cortes de calles y rutas alternativas en España.">
+  <meta name="theme-color" content="#0f1115">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="vendor/markercluster/MarkerCluster.css">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icons/icon.svg" alt="" width="28" height="28">
+      <span data-i18n="appName">Mapa Cívico</span>
+    </div>
+    <form class="search" id="placeSearch" role="search">
+      <input id="placeInput" type="search" autocomplete="off" data-i18n-placeholder="searchPlace" placeholder="Buscar ciudad o calle…">
+      <ul class="suggestions" id="placeSuggestions" hidden></ul>
+    </form>
+    <button class="icon-btn" id="locateBtn" data-i18n-title="myLocation" title="Mi ubicación" aria-label="Mi ubicación">
+      <svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+    </button>
+    <button class="icon-btn premium-btn" id="premiumBtn" data-i18n-title="premium" title="Premium" aria-label="Premium">★</button>
+    <button class="lang-btn" id="langBtn" aria-label="Language">EN</button>
+  </header>
+
+  <main>
+    <div id="map" aria-label="Mapa"></div>
+
+    <aside class="panel" id="panel">
+      <button class="panel-handle" id="panelHandle" aria-label="Expandir panel"><span></span></button>
+      <nav class="tabs" role="tablist">
+        <button role="tab" class="tab active" data-tab="events" data-i18n="tabEvents">Eventos</button>
+        <button role="tab" class="tab" data-tab="route" data-i18n="tabRoute">Ruta</button>
+        <button role="tab" class="tab" data-tab="report" data-i18n="tabReport">Reportar</button>
+      </nav>
+
+      <!-- EVENTS -->
+      <section class="tab-panel active" id="tab-events">
+        <div class="filters">
+          <div class="chips" id="typeFilters"></div>
+          <select id="timeFilter" aria-label="Periodo">
+            <option value="now" data-i18n="timeNow">Ahora</option>
+            <option value="today" data-i18n="timeToday">Hoy</option>
+            <option value="week" selected data-i18n="timeWeek">Próximos 7 días</option>
+            <option value="all" data-i18n="timeAll">Todo</option>
+          </select>
+        </div>
+        <p class="notice" id="dataNotice"></p>
+        <p class="count" id="eventCount"></p>
+        <ul class="event-list" id="eventList"></ul>
+      </section>
+
+      <!-- ROUTE -->
+      <section class="tab-panel" id="tab-route">
+        <div class="route-form">
+          <div class="field">
+            <label for="fromInput" data-i18n="from">Origen</label>
+            <div class="field-row">
+              <input id="fromInput" autocomplete="off" data-i18n-placeholder="fromPh" placeholder="Dirección o toca el mapa">
+              <button class="mini-btn" data-pick="from" data-i18n-title="pickOnMap" title="Elegir en el mapa">📍</button>
+              <button class="mini-btn" id="fromGps" data-i18n-title="myLocation" title="Mi ubicación">◎</button>
+            </div>
+            <ul class="suggestions" data-for="fromInput" hidden></ul>
+          </div>
+          <div class="field">
+            <label for="toInput" data-i18n="to">Destino</label>
+            <div class="field-row">
+              <input id="toInput" autocomplete="off" data-i18n-placeholder="toPh" placeholder="Dirección o toca el mapa">
+              <button class="mini-btn" data-pick="to" data-i18n-title="pickOnMap" title="Elegir en el mapa">📍</button>
+              <button class="mini-btn" id="swapBtn" data-i18n-title="swap" title="Intercambiar">⇅</button>
+            </div>
+            <ul class="suggestions" data-for="toInput" hidden></ul>
+          </div>
+          <div class="segmented" id="modeSel">
+            <button data-mode="car" class="active" data-i18n="modeCar">🚗 Coche</button>
+            <button data-mode="bike" data-i18n="modeBike">🚲 Bici</button>
+            <button data-mode="foot" data-i18n="modeFoot">🚶 A pie</button>
+          </div>
+          <button class="primary" id="routeBtn" data-i18n="findRoute">Buscar ruta segura</button>
+        </div>
+        <div id="routeResults" class="route-results"></div>
+      </section>
+
+      <!-- REPORT -->
+      <section class="tab-panel" id="tab-report">
+        <form id="reportForm" class="report-form">
+          <p class="hint" data-i18n="reportHint">Toca el mapa para situar el evento. Para un corte, toca varios puntos a lo largo de la calle.</p>
+          <label><span data-i18n="category">Categoría</span><select id="reportType"></select></label>
+          <label><span data-i18n="title">Título</span><input name="title" required maxlength="120"></label>
+          <label><span data-i18n="description">Descripción</span><textarea name="description" rows="2" maxlength="500"></textarea></label>
+          <div class="two" id="reportDates">
+            <label><span data-i18n="start">Inicio</span><input name="start" type="datetime-local" required></label>
+            <label><span data-i18n="end">Fin</span><input name="end" type="datetime-local" required></label>
+          </div>
+          <p class="hint" id="reportPoints"></p>
+          <div class="two">
+            <button type="button" class="secondary" id="reportClear" data-i18n="clearPoints">Borrar puntos</button>
+            <button type="submit" class="primary" data-i18n="save">Guardar</button>
+          </div>
+          <p class="hint small" data-i18n="localOnly">Los reportes se guardan solo en este dispositivo.</p>
+        </form>
+      </section>
+    </aside>
+
+    <dialog class="modal" id="premiumDialog" aria-labelledby="premiumTitle">
+      <button class="modal-close" id="premiumClose" aria-label="Cerrar">×</button>
+      <div class="modal-star">★</div>
+      <h2 id="premiumTitle" data-i18n="premiumTitle">Mapa Cívico Premium</h2>
+      <p class="price"><strong id="premiumPrice">3 €</strong> <span data-i18n="perMonth">/ mes</span></p>
+      <p data-i18n="premiumIntro">Apoya el proyecto y ayuda a mantener el mapa en funcionamiento.</p>
+      <ul class="perks">
+        <li data-i18n="perk1">Apoyas el desarrollo y los costes del servicio</li>
+        <li data-i18n="perk2">Próximamente: alertas en tiempo real para tu zona</li>
+        <li data-i18n="perk3">Próximamente: notificaciones de cortes en tus rutas</li>
+      </ul>
+      <button class="primary" id="subscribeBtn" data-i18n="subscribe">Suscribirme</button>
+      <a class="manage-link" id="manageLink" target="_blank" rel="noopener" hidden data-i18n="manageSub">Gestionar mi suscripción</a>
+      <p class="hint small" data-i18n="premiumNote">Pago seguro con PayPal. Cancela cuando quieras.</p>
+    </dialog>
+
+    <div class="pick-banner" id="pickBanner" hidden></div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </main>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="vendor/markercluster/leaflet.markercluster.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/geo.js"></script>
+  <script src="js/routing.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
