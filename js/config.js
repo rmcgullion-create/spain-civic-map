@@ -8,6 +8,8 @@
  *   for example https://www.paypal.com/myaccount/autopay/
  */
 window.APP_CONFIG = {
+  // Public address of the website. The iPhone/Android apps download live data from here.
+  siteUrl: 'https://rmcgullion-create.github.io/spain-civic-map/',
   subscription: {
     price: '3 €',
     paymentLink: '',

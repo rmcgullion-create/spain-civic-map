@@ -25,8 +25,9 @@ window.I18N = (() => {
       base_dark: 'Oscuro', base_streets: 'Claro',
       timeNow: 'Ahora', timeToday: 'Hoy', timeWeek: 'Próximos 7 días', timeAll: 'Todo',
       demoNotice: 'Datos de demostración. Consulta siempre fuentes oficiales (DGT, ayuntamientos, Delegación del Gobierno).',
-      eventCount: n => `${n} elemento${n === 1 ? '' : 's'} con estos filtros`,
-      liveNotice: (time, hours) => `Datos en vivo de DGT y AEMET · actualizado ${time}.` +
+      eventCount: (n, total) => `${n} en esta zona del mapa · ${total} en total`,
+      noneInView: 'Nada en esta zona del mapa. Aleja o mueve el mapa.',
+      liveNotice: (time, hours) => `Datos en vivo · actualizado ${time}. Mundo: terremotos, inundaciones, incendios y ciclones. Europa y EE. UU.: avisos meteorológicos oficiales. España: también carreteras (DGT).` +
         (hours >= 2 ? ` ⚠ Hace ${hours} h que no se actualizan.` : '') +
         ' Protestas y tiendas: solo reportes de usuarios.',
       moreItems: n => `… y ${n} más. Acerca el mapa o usa los filtros.`,
@@ -84,8 +85,9 @@ window.I18N = (() => {
       base_dark: 'Dark', base_streets: 'Light',
       timeNow: 'Now', timeToday: 'Today', timeWeek: 'Next 7 days', timeAll: 'All',
       demoNotice: 'Demo data. Always check official sources (DGT, city councils, Government Delegation).',
-      eventCount: n => `${n} item${n === 1 ? '' : 's'} match these filters`,
-      liveNotice: (time, hours) => `Live data from DGT and AEMET · updated ${time}.` +
+      eventCount: (n, total) => `${n} in this map area · ${total} in total`,
+      noneInView: 'Nothing in this map area. Zoom out or move the map.',
+      liveNotice: (time, hours) => `Live data · updated ${time}. World: earthquakes, floods, wildfires and cyclones. Europe and USA: official weather warnings. Spain: roads too (DGT).` +
         (hours >= 2 ? ` ⚠ Not refreshed for ${hours} h.` : '') +
         ' Protests and stores: user reports only.',
       moreItems: n => `… and ${n} more. Zoom the map or use the filters.`,

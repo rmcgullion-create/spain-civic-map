@@ -181,22 +181,28 @@ window.DataStore = (() => {
    * Shape: { generated: ISO date, sources: [...], events: [...] }.
    * If it can't be loaded, the app falls back to the demo data above.
    */
-  const REMOTE_URL = 'data/events.json';
+  // Inside the packaged phone app the bundled copy is only a snapshot from build time,
+  // so the app asks the website for the current file first.
+  const isNativeApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  const siteUrl = (window.APP_CONFIG && window.APP_CONFIG.siteUrl) || '';
+  const REMOTE_URLS = isNativeApp && siteUrl ? [siteUrl + 'data/events.json', 'data/events.json'] : ['data/events.json'];
 
   let remote = [];
   let generated = null;
 
   async function loadRemoteEvents() {
-    if (!REMOTE_URL) return;
-    try {
-      const res = await fetch(REMOTE_URL, { cache: 'no-cache' });
-      if (!res.ok) return;
-      const json = await res.json();
-      const list = Array.isArray(json) ? json : json.events || [];
-      if (!list.length) return;
-      remote = list.map(e => ({ ...e, source: e.source || 'remote' }));
-      generated = json.generated || null;
-    } catch (_) { /* keep whatever we had */ }
+    for (const url of REMOTE_URLS) {
+      try {
+        const res = await fetch(url, { cache: 'no-cache' });
+        if (!res.ok) continue;
+        const json = await res.json();
+        const list = Array.isArray(json) ? json : json.events || [];
+        if (!list.length) continue;
+        remote = list.map(e => ({ ...e, source: e.source || 'remote' }));
+        generated = json.generated || null;
+        return;
+      } catch (_) { /* try the next source, or keep whatever we had */ }
+    }
   }
 
   // Feed events carry Spanish text plus optional *_en versions.
