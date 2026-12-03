@@ -1,6 +1,6 @@
 {
-  "name": "Mapa Cívico",
-  "short_name": "Mapa Cívico",
+  "name": "Ruvia",
+  "short_name": "Ruvia",
   "description": "Mapa mundial de desastres naturales, avisos, carreteras cortadas, protestas, tiendas y rutas alternativas.",
   "start_url": "./",
   "scope": "./",

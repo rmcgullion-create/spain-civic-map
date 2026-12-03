@@ -2,7 +2,7 @@
 window.I18N = (() => {
   const dict = {
     es: {
-      appName: 'Mapa Cívico',
+      appName: 'Ruvia',
       searchPlace: 'Buscar ciudad o calle…',
       myLocation: 'Mi ubicación',
       tabEvents: 'Eventos', tabRoute: 'Ruta', tabReport: 'Reportar',
@@ -13,7 +13,7 @@ window.I18N = (() => {
       p_store_open: 'Tiendas abiertas', p_store_closed: 'Tiendas cerradas',
       p_disaster: 'Desastres naturales', p_warning: 'Avisos',
       category: 'Categoría',
-      premium: 'Premium', premiumTitle: 'Mapa Cívico Premium', perMonth: '/ mes',
+      premium: 'Premium', premiumTitle: 'Ruvia Premium', perMonth: '/ mes',
       premiumIntro: 'Apoya el proyecto y ayuda a mantener el mapa en funcionamiento.',
       perk1: 'Apoyas el desarrollo y los costes del servicio',
       perk2: 'Próximamente: alertas en tiempo real para tu zona',
