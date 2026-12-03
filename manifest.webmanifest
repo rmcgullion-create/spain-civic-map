@@ -1,7 +1,7 @@
 {
-  "name": "Mapa Cívico de España",
+  "name": "Mapa Cívico",
   "short_name": "Mapa Cívico",
-  "description": "Protestas, calles cortadas, tiendas, desastres naturales, avisos y rutas alternativas en España.",
+  "description": "Mapa mundial de desastres naturales, avisos, carreteras cortadas, protestas, tiendas y rutas alternativas.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

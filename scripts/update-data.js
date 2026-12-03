@@ -1,8 +1,13 @@
 #!/usr/bin/env node
 /*
  * Builds data/events.json from official live sources:
+ *   Spain
  *   - DGT (Dirección General de Tráfico) road incidents, DATEX II feed
  *   - AEMET weather warnings, via the MeteoAlarm feed for Spain
+ *   Worldwide
+ *   - USGS earthquakes (magnitude 4.5+, last 3 days)
+ *   - GDACS disaster alerts: floods, wildfires, tropical cyclones, volcanoes
+ *   - NASA EONET: severe storms, volcanoes and other natural events
  *
  * Run with:  node scripts/update-data.js
  * The GitHub Actions workflow in .github/workflows/update-data.yml runs it on a schedule.
@@ -13,6 +18,9 @@ const path = require('path');
 
 const DGT_URL = 'https://nap.dgt.es/datex2/v3/dgt/SituationPublication/datex2_v37.xml';
 const METEO_URL = 'https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-spain';
+const USGS_URL = 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_week.geojson';
+const GDACS_URL = 'https://www.gdacs.org/xml/rss.xml';
+const EONET_URL = 'https://eonet.gsfc.nasa.gov/api/v3/events?status=open&days=10';
 const OUT = path.join(__dirname, '..', 'data', 'events.json');
 const UA = 'MapaCivico-data-updater/1.0';
 
@@ -209,12 +217,98 @@ function parseMeteo(xml, now) {
   });
 }
 
+// ---------- Worldwide natural events ----------
+// These pins mark an approximate centre, so they never block route planning (blocks: false).
+const iso = ms => new Date(ms).toISOString();
+
+function parseUsgs(text, now) {
+  return JSON.parse(text).features
+    .filter(f => f.properties.type === 'earthquake' && now - f.properties.time < 3 * 864e5)
+    .map(f => {
+      const p = f.properties, [lng, lat, depth] = f.geometry.coordinates;
+      const mag = Number(p.mag).toFixed(1);
+      const tsunami = p.tsunami ? ['Posible tsunami. ', 'Possible tsunami. '] : ['', ''];
+      return {
+        id: 'usgs-' + f.id, type: 'disaster', source: 'usgs', blocks: false,
+        title: `Terremoto M${mag}: ${p.place}`, title_en: `Earthquake M${mag}: ${p.place}`,
+        description: `${tsunami[0]}Profundidad: ${Math.round(depth)} km. Fuente: USGS.`,
+        description_en: `${tsunami[1]}Depth: ${Math.round(depth)} km. Source: USGS.`,
+        city: p.place, start: iso(p.time), end: iso(p.time + 3 * 864e5),
+        point: [round(lat), round(lng)],
+        radius: Math.round(1000 * Math.min(300, 10 * Math.pow(2, p.mag - 4.5))),
+      };
+    });
+}
+
+const GDACS_TYPE = {
+  FL: ['Inundación', 'Flood', 15000], WF: ['Incendio forestal', 'Wildfire', 8000],
+  TC: ['Ciclón tropical', 'Tropical cyclone', 150000], VO: ['Volcán', 'Volcano', 20000],
+};
+const GDACS_LEVEL = { Green: ['verde', 'Green'], Orange: ['naranja', 'Orange'], Red: ['roja', 'Red'] };
+
+function parseGdacs(xml, now) {
+  const events = [];
+  const field = (item, name) => {
+    const m = item.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`));
+    return m ? unescape(m[1].trim()) : '';
+  };
+  for (const item of xml.match(/<item>[\s\S]*?<\/item>/g) || []) {
+    const kind = GDACS_TYPE[field(item, 'gdacs:eventtype')]; // earthquakes come from USGS, droughts are skipped
+    const level = GDACS_LEVEL[field(item, 'gdacs:alertlevel')];
+    const lat = +field(item, 'geo:lat'), lng = +field(item, 'geo:long');
+    if (!kind || !level || field(item, 'gdacs:iscurrent') !== 'true' || !Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    const from = new Date(field(item, 'gdacs:fromdate')).getTime() || now;
+    const to = new Date(field(item, 'gdacs:todate')).getTime() || now;
+    const place = field(item, 'gdacs:eventname') || field(item, 'gdacs:country') || '';
+    events.push({
+      id: 'gdacs-' + field(item, 'guid'), type: 'disaster', source: 'gdacs', blocks: false,
+      title: `${kind[0]}: ${place}`.replace(/: $/, ''), title_en: `${kind[1]}: ${place}`.replace(/: $/, ''),
+      description: `Alerta ${level[0]} de GDACS. ${field(item, 'description')} Fuente: GDACS.`,
+      description_en: `GDACS ${level[1]} alert. ${field(item, 'description')} Source: GDACS.`,
+      city: field(item, 'gdacs:country'),
+      start: iso(Math.min(from, now)), end: iso(Math.max(to, now + 6 * 3600e3)),
+      point: [round(lat), round(lng)], radius: kind[2],
+    });
+  }
+  return events;
+}
+
+const EONET_TYPE = {
+  severeStorms: ['Tormenta severa', 'Severe storm', 100000], volcanoes: ['Volcán', 'Volcano', 20000],
+  landslides: ['Deslizamiento de tierra', 'Landslide', 5000], floods: ['Inundación', 'Flood', 15000],
+  dustHaze: ['Polvo en suspensión', 'Dust and haze', 50000], snow: ['Nevada extrema', 'Extreme snow', 30000],
+  tempExtremes: ['Temperaturas extremas', 'Extreme temperatures', 50000],
+};
+
+function parseEonet(text, now) {
+  const events = [];
+  for (const ev of JSON.parse(text).events || []) {
+    const kind = EONET_TYPE[(ev.categories[0] || {}).id]; // wildfires come from GDACS; icebergs are skipped
+    const last = [...ev.geometry].reverse().find(g => g.type === 'Point');
+    if (!kind || !last) continue;
+    const when = new Date(last.date).getTime();
+    if (now - when > 10 * 864e5) continue;
+    events.push({
+      id: 'eonet-' + ev.id, type: 'disaster', source: 'eonet', blocks: false,
+      title: `${kind[0]}: ${ev.title}`, title_en: `${kind[1]}: ${ev.title}`,
+      description: 'Fuente: NASA EONET.', description_en: 'Source: NASA EONET.',
+      city: '', start: iso(Math.min(when, now)), end: iso(now + 24 * 3600e3),
+      point: [round(last.coordinates[1]), round(last.coordinates[0])], radius: kind[2],
+    });
+  }
+  return events;
+}
+
 // ---------- main ----------
 (async () => {
   const now = Date.now();
   const sources = [];
   let events = [];
-  for (const [name, url, parse] of [['DGT', DGT_URL, parseDgt], ['AEMET', METEO_URL, parseMeteo]]) {
+  const feeds = [
+    ['DGT', DGT_URL, parseDgt], ['AEMET', METEO_URL, parseMeteo],
+    ['USGS', USGS_URL, parseUsgs], ['GDACS', GDACS_URL, parseGdacs], ['NASA', EONET_URL, parseEonet],
+  ];
+  for (const [name, url, parse] of feeds) {
     try {
       const list = parse(await get(url), now);
       events = events.concat(list);

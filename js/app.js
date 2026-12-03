@@ -17,27 +17,40 @@
   const CASING = '#0b0d10';
 
   // ---------- Map ----------
-  const SPAIN = [[36.0, -9.3], [43.8, 3.3]];
-  const map = L.map('map', { zoomControl: false }).fitBounds(SPAIN);
+  // Opens on the whole world the first time, then wherever the person last looked.
+  const WORLD = [[-45, -125], [62, 150]];
+  const map = L.map('map', { zoomControl: false, minZoom: 2, worldCopyJump: true }).fitBounds(WORLD);
+  let savedView = null;
+  try { savedView = JSON.parse(localStorage.getItem('mapView') || 'null'); } catch (_) { /* ignore */ }
+  if (savedView && Number.isFinite(savedView.lat) && Number.isFinite(savedView.lng) && Number.isFinite(savedView.zoom)) {
+    map.setView([savedView.lat, savedView.lng], savedView.zoom);
+  } else {
+    savedView = null;
+  }
+  map.on('moveend', () => {
+    if (!userMoved) return; // only remember views the person chose
+    const c = map.getCenter();
+    try { localStorage.setItem('mapView', JSON.stringify({ lat: c.lat, lng: c.lng, zoom: map.getZoom() })); } catch (_) { /* ignore */ }
+  });
   // Re-fit once layout has settled (mobile browsers can report a wrong size at first paint),
   // keeping Spain clear of the side panel / bottom sheet. Stops as soon as the user touches the map.
-  let userMoved = false;
+  let userMoved = !!savedView;
   ['pointerdown', 'wheel', 'touchstart'].forEach(ev =>
     document.getElementById('map').addEventListener(ev, () => { userMoved = true; }, { passive: true }));
-  function fitSpain() {
+  function fitWorld() {
     if (userMoved) return;
     map.invalidateSize();
     const mobile = window.innerWidth <= 720;
     const panel = document.getElementById('panel').getBoundingClientRect();
-    map.fitBounds(SPAIN, {
+    map.fitBounds(WORLD, {
       paddingTopLeft: [mobile ? 0 : panel.width + 24, 0],
       paddingBottomRight: [0, mobile ? panel.height : 0],
       animate: false,
     });
   }
-  window.addEventListener('load', fitSpain);
-  setTimeout(fitSpain, 400);
-  setTimeout(fitSpain, 1500);
+  window.addEventListener('load', fitWorld);
+  setTimeout(fitWorld, 400);
+  setTimeout(fitWorld, 1500);
   L.control.zoom({ position: 'topright' }).addTo(map);
   // Basemaps: standard OpenStreetMap tiles (no API key). The dark style is the same
   // tiles recoloured with a CSS filter (see .tiles-dark in styles.css).
@@ -117,13 +130,15 @@
     return overlaps(ev, now, new Date(now.getTime() + 7 * 864e5)); // week
   }
 
+  // Things already happening: newest first. Things still to come: soonest first.
+  const startRank = ev => { const d = new Date(ev.start) - Date.now(); return d <= 0 ? -d : 1e15 + d; };
   function filteredEvents() {
     const types = $$('#typeFilters input:checked').map(i => i.value);
     const time = $('#timeFilter').value;
     return DataStore.all()
       .filter(e => TYPES[e.type] && types.includes(e.type) && inTimeWindow(e, time))
       .sort((a, b) => (isLive(b) - isLive(a)) || (!a.start - !b.start) ||
-        (a.start ? new Date(a.start) - new Date(b.start) : a.title.localeCompare(b.title)));
+        (a.start ? startRank(a) - startRank(b) : a.title.localeCompare(b.title)));
   }
 
   // ---------- Events rendering ----------
@@ -173,10 +188,8 @@
     eventsLayer.clearLayers();
     pinsLayer.clearLayers();
     eventLayers.clear();
-    const list = filteredEvents();
-    list.forEach(drawEvent);
-
-    $('#eventCount').textContent = t('eventCount', list.length);
+    currentEvents = filteredEvents();
+    currentEvents.forEach(drawEvent);
     const meta = DataStore.meta();
     const notice = $('#dataNotice');
     if (meta.live && meta.generated) {
@@ -192,8 +205,18 @@
       notice.textContent = t('demoNotice');
       notice.style.borderLeftColor = '';
     }
+    renderList();
+  }
+
+  // The list shows what is inside the visible part of the map, so it follows you as you move.
+  let currentEvents = [];
+  const anchor = ev => ev.point || ev.path[Math.floor((ev.path.length - 1) / 2)];
+  function renderList() {
+    const bounds = map.getBounds().pad(0.05);
+    const list = currentEvents.filter(ev => bounds.contains(anchor(ev)));
+    $('#eventCount').textContent = t('eventCount', list.length, currentEvents.length);
     const ul = $('#eventList');
-    ul.innerHTML = list.length ? '' : `<li class="hint">${t('noEvents')}</li>`;
+    ul.innerHTML = list.length ? '' : `<li class="hint">${t(currentEvents.length ? 'noneInView' : 'noEvents')}</li>`;
     const LIST_MAX = 150; // the map shows everything; the list stays short enough to scroll
     for (const ev of list.slice(0, LIST_MAX)) {
       const li = document.createElement('li');
@@ -215,9 +238,13 @@
     }
   }
 
+  let listTimer;
+  map.on('moveend', () => { clearTimeout(listTimer); listTimer = setTimeout(renderList, 150); });
+
   function focusEvent(id) {
     const entry = eventLayers.get(id);
     if (!entry) return;
+    userMoved = true;
     const { group, marker } = entry;
     const bounds = L.latLngBounds([marker.getLatLng()]);
     if (group.getLayers().length) bounds.extend(group.getBounds());
@@ -274,7 +301,7 @@
 
   // ---------- Geocoding (Nominatim) ----------
   async function geocode(q) {
-    const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=es&limit=6&accept-language=' +
+    const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=' +
       I18N.lang + '&q=' + encodeURIComponent(q);
     const res = await fetch(url);
     if (!res.ok) return [];
@@ -316,6 +343,7 @@
   }
 
   attachAutocomplete($('#placeInput'), $('#placeSuggestions'), r => {
+    userMoved = true;
     if (r.bbox) map.fitBounds(r.bbox, { maxZoom: 16 }); else map.setView(r.latlng, 15);
   });
 
@@ -411,7 +439,7 @@
     routeLayer.clearLayers();
     // Events relevant to a trip starting now: anything active in the next 3 hours.
     const now = new Date();
-    const relevant = DataStore.all().filter(e => TYPES[e.type]?.blocks && overlaps(e, now, new Date(now.getTime() + 3 * 3600e3)))
+    const relevant = DataStore.all().filter(e => TYPES[e.type]?.blocks && e.blocks !== false && overlaps(e, now, new Date(now.getTime() + 3 * 3600e3)))
       .map(e => ({ ...e, radius: e.radius ?? TYPES[e.type].radius }));
     try {
       lastPlan = await Routing.plan(ends.from, ends.to, mode, relevant);

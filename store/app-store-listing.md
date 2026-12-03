@@ -17,13 +17,14 @@ Text to paste into App Store Connect when creating the app. Limits are Apple's c
 
 ## Promotional text (170)
 
-Carreteras cortadas, incidencias de tráfico y avisos meteorológicos oficiales de toda España, en un solo mapa y actualizados cada 30 minutos.
+Terremotos, inundaciones e incendios de todo el mundo, más carreteras cortadas y avisos del tiempo en España, en un solo mapa actualizado cada 30 minutos.
 
 ## Description
 
-Mapa Cívico reúne en un solo mapa lo que puede complicar tu desplazamiento por España.
+Mapa Cívico reúne en un solo mapa mundial los desastres naturales en curso y, en España, todo lo que puede complicar tu desplazamiento.
 
 QUÉ MUESTRA
+• En todo el mundo: terremotos, inundaciones, incendios forestales, ciclones y volcanes (USGS, GDACS, NASA).
 • Carreteras cortadas e incidencias de tráfico publicadas por la DGT.
 • Desprendimientos, inundaciones e incendios que afectan a carreteras.
 • Avisos meteorológicos oficiales de AEMET por provincia.
@@ -38,7 +39,7 @@ PENSADA PARA SER CLARA
 • Mapa claro u oscuro. En español y en inglés.
 
 FUENTES
-Datos de tráfico: Dirección General de Tráfico (DGT). Avisos meteorológicos: AEMET, a través de MeteoAlarm. Mapa: © colaboradores de OpenStreetMap.
+Desastres naturales: USGS, GDACS y NASA EONET. Datos de tráfico: Dirección General de Tráfico (DGT). Avisos meteorológicos: AEMET, a través de MeteoAlarm. Mapa: © colaboradores de OpenStreetMap.
 
 Mapa Cívico es una app independiente y no está afiliada a la DGT, AEMET ni a ningún organismo público. Consulta siempre las fuentes oficiales antes de tomar decisiones importantes.
 
@@ -61,7 +62,7 @@ tráfico,carreteras,cortes,DGT,avisos,AEMET,rutas,mapa,incidencias,alertas,Espa�
 
 ## Notes for the reviewer (App Review Information)
 
-Mapa Cívico is a native-packaged map app showing official Spanish road incidents (DGT open data) and weather warnings (AEMET via MeteoAlarm), refreshed every 30 minutes, with routing that avoids active closures. No account is needed. User reports are stored on the device only and are not shared with other users, so there is no user-generated content to moderate. The app has no in-app purchases.
+Mapa Cívico is a native-packaged map app showing worldwide natural disasters (USGS, GDACS, NASA EONET) plus official Spanish road incidents (DGT open data) and weather warnings (AEMET via MeteoAlarm), refreshed every 30 minutes, with routing that avoids active closures. No account is needed. User reports are stored on the device only and are not shared with other users, so there is no user-generated content to moderate. The app has no in-app purchases.
 
 ## Screenshots
 

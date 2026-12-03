@@ -1,5 +1,5 @@
 # spain-civic-map
-Interactive mobile and web app for Spain showing manifestation locations, street closures, and alternative routes.
+Interactive mobile and web app showing natural disasters, warnings, blocked roads, protests and alternative routes on a world map. Road and weather detail currently covers Spain.
 
 **Mapa Cívico** is a static Progressive Web App with no build step. It runs in any modern browser and can be installed on a phone's home screen.
 
@@ -45,6 +45,9 @@ The map shows **live official data** from `data/events.json`, which `scripts/upd
 
 - **DGT** road incidents (DATEX II feed): full road closures become *blocked roads*; rockfalls, floods and fires become *natural disasters*; accidents, obstacles, fog, ice and similar become *warnings*. Routine lane-level roadworks are skipped.
 - **AEMET** weather warnings (via the MeteoAlarm feed), grouped per province. Red-level warnings are shown as *natural disasters*.
+- **Worldwide natural disasters:** earthquakes of magnitude 4.5+ from the last 3 days (**USGS**), floods, wildfires, tropical cyclones and volcanoes (**GDACS**), and severe storms and other natural events (**NASA EONET**). These pins mark an approximate centre and do not affect route planning.
+
+Road incidents and weather warnings currently cover Spain only; other countries need their own national feeds. Search, routing and the map itself work worldwide.
 
 The workflow `.github/workflows/update-data.yml` runs the script every 30 minutes and commits the result. GitHub only runs scheduled workflows from the repository's **default branch**, so it starts once this code is merged there. To refresh by hand: `node scripts/update-data.js`.
 
