@@ -52,7 +52,7 @@ tr√°fico,carreteras,cortes,DGT,avisos,AEMET,rutas,mapa,incidencias,alertas,Espa√
 | Field | Value |
 |---|---|
 | Support URL | https://rmcgullion-create.github.io/spain-civic-map/ |
-| Privacy Policy URL | https://rmcgullion-create.github.io/spain-civic-map/privacy.html (page still to be written: needs the owner name and a contact email) |
+| Privacy Policy URL | https://rmcgullion-create.github.io/spain-civic-map/privacy.html |
 
 ## App Privacy answers ("nutrition label")
 
