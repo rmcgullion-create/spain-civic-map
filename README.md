@@ -67,3 +67,7 @@ Protests and store status have no official feed; those categories show user repo
 These public services have fair-use policies. For heavy traffic, run your own instances or use a commercial provider by changing the URLs in `js/app.js` and `js/routing.js`.
 
 Leaflet 1.9.4 is vendored in `vendor/leaflet` (BSD-2-Clause) and Leaflet.markercluster 1.5.3 in `vendor/markercluster` (MIT).
+
+## Licence
+
+© 2026 Ryan McGullion. All rights reserved. See `LICENSE`.
