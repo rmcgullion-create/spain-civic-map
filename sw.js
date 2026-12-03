@@ -1,5 +1,5 @@
 /* Offline support: cache the app shell, network-first for app files, cache map tiles as visited. */
-const VERSION = 'v9';
+const VERSION = 'v10';
 const SHELL = [
   './', 'index.html', 'css/styles.css', 'manifest.webmanifest',
   'js/config.js', 'js/i18n.js', 'js/data.js', 'js/geo.js', 'js/routing.js', 'js/app.js',

@@ -4,6 +4,10 @@
  *   Spain
  *   - DGT (Dirección General de Tráfico) road incidents, DATEX II feed
  *   - AEMET weather warnings, via the MeteoAlarm feed for Spain
+ *   Europe
+ *   - National weather warnings for ~37 countries via MeteoAlarm, grouped per country
+ *   United States
+ *   - National Weather Service alerts of Severe or Extreme severity
  *   Worldwide
  *   - USGS earthquakes (magnitude 4.5+, last 3 days)
  *   - GDACS disaster alerts: floods, wildfires, tropical cyclones, volcanoes
@@ -18,6 +22,8 @@ const path = require('path');
 
 const DGT_URL = 'https://nap.dgt.es/datex2/v3/dgt/SituationPublication/datex2_v37.xml';
 const METEO_URL = 'https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-spain';
+const METEO_EU = slug => `https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-${slug}`;
+const NWS_URL = 'https://api.weather.gov/alerts/active?status=actual&severity=Extreme,Severe';
 const USGS_URL = 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_week.geojson';
 const GDACS_URL = 'https://www.gdacs.org/xml/rss.xml';
 const EONET_URL = 'https://eonet.gsfc.nasa.gov/api/v3/events?status=open&days=10';
@@ -26,7 +32,7 @@ const UA = 'MapaCivico-data-updater/1.0';
 
 // ---------- helpers ----------
 async function get(url) {
-  const res = await fetch(url, { headers: { 'User-Agent': UA }, redirect: 'follow' });
+  const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: '*/*' }, redirect: 'follow', signal: AbortSignal.timeout(60000) });
   if (!res.ok) throw new Error(`${url} -> HTTP ${res.status}`);
   return res.text();
 }
@@ -217,6 +223,139 @@ function parseMeteo(xml, now) {
   });
 }
 
+// ---------- Europe: national weather warnings (MeteoAlarm) ----------
+// The feeds name warning areas but give no coordinates, so warnings are grouped per
+// country and phenomenon and pinned near the country's centre. [slug, ES name, EN name, lat, lng]
+const EUROPE = [
+  ['austria', 'Austria', 'Austria', 47.6, 14.1], ['belgium', 'Bélgica', 'Belgium', 50.6, 4.6],
+  ['bosnia-herzegovina', 'Bosnia y Herzegovina', 'Bosnia and Herzegovina', 44.2, 17.8], ['bulgaria', 'Bulgaria', 'Bulgaria', 42.7, 25.3],
+  ['croatia', 'Croacia', 'Croatia', 45.2, 15.5], ['cyprus', 'Chipre', 'Cyprus', 35.0, 33.2], ['czechia', 'Chequia', 'Czechia', 49.8, 15.5],
+  ['denmark', 'Dinamarca', 'Denmark', 56.0, 9.5], ['estonia', 'Estonia', 'Estonia', 58.7, 25.5], ['finland', 'Finlandia', 'Finland', 62.5, 26.0],
+  ['france', 'Francia', 'France', 46.6, 2.4], ['germany', 'Alemania', 'Germany', 51.1, 10.4], ['greece', 'Grecia', 'Greece', 39.3, 22.3],
+  ['hungary', 'Hungría', 'Hungary', 47.2, 19.4], ['iceland', 'Islandia', 'Iceland', 64.9, -18.6], ['ireland', 'Irlanda', 'Ireland', 53.3, -8.0],
+  ['israel', 'Israel', 'Israel', 31.4, 35.0], ['italy', 'Italia', 'Italy', 42.8, 12.6], ['latvia', 'Letonia', 'Latvia', 56.9, 24.9],
+  ['lithuania', 'Lituania', 'Lithuania', 55.3, 23.9], ['luxembourg', 'Luxemburgo', 'Luxembourg', 49.8, 6.1], ['malta', 'Malta', 'Malta', 35.9, 14.4],
+  ['moldova', 'Moldavia', 'Moldova', 47.2, 28.5], ['montenegro', 'Montenegro', 'Montenegro', 42.8, 19.2],
+  ['netherlands', 'Países Bajos', 'Netherlands', 52.2, 5.5], ['republic-of-north-macedonia', 'Macedonia del Norte', 'North Macedonia', 41.6, 21.7],
+  ['norway', 'Noruega', 'Norway', 61.5, 9.0], ['poland', 'Polonia', 'Poland', 52.1, 19.4], ['portugal', 'Portugal', 'Portugal', 39.6, -8.0],
+  ['romania', 'Rumanía', 'Romania', 45.9, 25.0], ['serbia', 'Serbia', 'Serbia', 44.0, 20.9], ['slovakia', 'Eslovaquia', 'Slovakia', 48.7, 19.5],
+  ['slovenia', 'Eslovenia', 'Slovenia', 46.1, 14.8], ['sweden', 'Suecia', 'Sweden', 61.0, 15.0], ['switzerland', 'Suiza', 'Switzerland', 46.8, 8.2],
+  ['united-kingdom', 'Reino Unido', 'United Kingdom', 53.5, -1.8], ['ukraine', 'Ucrania', 'Ukraine', 49.0, 31.4],
+];
+
+function parseMeteoCountry(xml, now, [slug, nameEs, nameEn, lat, lng]) {
+  const groups = new Map();
+  for (const entry of xml.match(/<entry>[\s\S]*?<\/entry>/g) || []) {
+    if (tag(entry, 'status') !== 'Actual' || tag(entry, 'message_type') === 'Cancel') continue;
+    const title = tag(entry, 'title') || '';
+    const level = LEVEL[(title.match(/^(Yellow|Orange|Red)\b/) || [])[1]];
+    const expires = new Date(tag(entry, 'expires') || 0).getTime();
+    if (!level || !(expires > now)) continue;
+    const ph = PHENOMENON.find(p => p[0].test(title)) || [null, 'fenómenos adversos', 'severe weather'];
+    const key = `${level[1]}-${ph[2]}`;
+    const g = groups.get(key) || { level, ph, areas: new Set(), start: Infinity, end: 0 };
+    g.areas.add(tag(entry, 'areaDesc') || '');
+    g.start = Math.min(g.start, new Date(tag(entry, 'onset') || tag(entry, 'effective') || now).getTime());
+    g.end = Math.max(g.end, expires);
+    groups.set(key, g);
+  }
+  // Most severe first, so the main pin sits on the country's centre and the rest ring around it.
+  const sorted = [...groups.entries()].sort((a, b) => b[1].level[2] - a[1].level[2]);
+  return sorted.map(([key, g], i) => {
+    const areas = [...g.areas].filter(Boolean);
+    const shown = areas.slice(0, 6).join('; ');
+    const more = areas.length - 6;
+    const angle = i * 1.3, off = i === 0 ? 0 : 0.5 + 0.12 * i;
+    return {
+      id: `meteo-${slug}-${key.replace(/\s+/g, '-')}`,
+      type: g.level[2] === 3 ? 'disaster' : 'warning', source: 'meteoalarm', blocks: false,
+      title: `Aviso ${g.level[0]} por ${g.ph[1]}: ${nameEs}`,
+      title_en: `${g.level[1]} warning for ${g.ph[2]}: ${nameEn}`,
+      description: `${areas.length} zona${areas.length === 1 ? '' : 's'}: ${shown}${more > 0 ? ` y ${more} más` : ''}. Fuente: servicio meteorológico nacional (MeteoAlarm).`,
+      description_en: `${areas.length} area${areas.length === 1 ? '' : 's'}: ${shown}${more > 0 ? ` and ${more} more` : ''}. Source: national weather service (MeteoAlarm).`,
+      city: nameEs,
+      start: new Date(Math.min(g.start, now)).toISOString(), end: new Date(g.end).toISOString(),
+      point: [round(lat + Math.sin(angle) * off), round(lng + Math.cos(angle) * off * 1.5)],
+      radius: 60000,
+    };
+  });
+}
+
+async function fetchEurope(now) {
+  const events = [];
+  let ok = 0;
+  for (const country of EUROPE) {
+    try {
+      events.push(...parseMeteoCountry(await get(METEO_EU(country[0])), now, country));
+      ok++;
+    } catch (err) {
+      console.error(`  ${country[2]}: ${err.message}`);
+    }
+  }
+  if (!ok) throw new Error('no European feed could be read');
+  console.log(`  (${ok} of ${EUROPE.length} countries read)`);
+  return events;
+}
+
+// ---------- United States: National Weather Service alerts ----------
+const US_STATES = {
+  AL: [32.8, -86.8], AK: [64.0, -152.0], AZ: [34.2, -111.7], AR: [34.9, -92.4], CA: [37.2, -119.4], CO: [39.0, -105.5], CT: [41.6, -72.7],
+  DE: [39.0, -75.5], DC: [38.9, -77.0], FL: [28.6, -82.4], GA: [32.7, -83.4], HI: [20.3, -156.4], ID: [44.4, -114.6], IL: [40.0, -89.2],
+  IN: [39.9, -86.3], IA: [42.1, -93.5], KS: [38.5, -98.4], KY: [37.5, -85.3], LA: [31.1, -92.0], ME: [45.4, -69.2], MD: [39.0, -76.8],
+  MA: [42.3, -71.8], MI: [44.3, -85.4], MN: [46.3, -94.3], MS: [32.7, -89.7], MO: [38.4, -92.5], MT: [47.0, -109.6], NE: [41.5, -99.8],
+  NV: [39.3, -116.6], NH: [43.7, -71.6], NJ: [40.2, -74.7], NM: [34.4, -106.1], NY: [42.9, -75.5], NC: [35.6, -79.4], ND: [47.5, -100.5],
+  OH: [40.3, -82.8], OK: [35.6, -97.5], OR: [43.9, -120.6], PA: [40.9, -77.8], RI: [41.7, -71.6], SC: [33.9, -80.9], SD: [44.4, -100.2],
+  TN: [35.9, -86.4], TX: [31.5, -99.3], UT: [39.3, -111.7], VT: [44.1, -72.7], VA: [37.5, -78.9], WA: [47.4, -120.5], WV: [38.6, -80.6],
+  WI: [44.6, -89.9], WY: [43.0, -107.5], PR: [18.2, -66.4],
+};
+const NWS_ES = [
+  [/flash flood/i, 'inundación repentina'], [/flood/i, 'inundación'], [/tornado/i, 'tornado'], [/hurricane/i, 'huracán'],
+  [/tropical storm/i, 'tormenta tropical'], [/blizzard/i, 'ventisca'], [/ice storm/i, 'tormenta de hielo'],
+  [/winter storm/i, 'tormenta invernal'], [/thunderstorm/i, 'tormenta severa'], [/wind/i, 'viento fuerte'],
+  [/red flag|fire/i, 'riesgo de incendio'], [/heat/i, 'calor extremo'], [/cold|freez|chill/i, 'frío extremo'],
+  [/tsunami/i, 'tsunami'], [/storm surge/i, 'marejada ciclónica'], [/dust/i, 'tormenta de polvo'], [/snow/i, 'nieve'],
+];
+
+function ringCentre(geometry) {
+  const ring = geometry.type === 'Polygon' ? geometry.coordinates[0] : geometry.type === 'MultiPolygon' ? geometry.coordinates[0][0] : null;
+  if (!ring || !ring.length) return null;
+  const lat = ring.reduce((s, p) => s + p[1], 0) / ring.length, lng = ring.reduce((s, p) => s + p[0], 0) / ring.length;
+  return [round(lat), round(lng)];
+}
+
+function parseNws(text, now) {
+  const events = [];
+  const perState = {};
+  for (const f of JSON.parse(text).features || []) {
+    const p = f.properties;
+    const end = new Date(p.ends || p.expires || 0).getTime();
+    if (!(end > now)) continue;
+    const state = ((p.geocode && p.geocode.UGC) || []).map(u => u.slice(0, 2)).find(s => US_STATES[s]);
+    let point = f.geometry ? ringCentre(f.geometry) : null;
+    if (!point) {
+      if (!state) continue; // marine zones with no outline are skipped
+      const n = perState[state] = (perState[state] || 0) + 1;
+      const angle = (n - 1) * 1.9, off = n === 1 ? 0 : 0.35 + 0.08 * n;
+      point = [round(US_STATES[state][0] + Math.sin(angle) * off), round(US_STATES[state][1] + Math.cos(angle) * off * 1.3)];
+    }
+    const es = (NWS_ES.find(e => e[0].test(p.event)) || [])[1];
+    const areas = (p.areaDesc || '').split(';').map(s => s.trim()).filter(Boolean);
+    const where = areas.slice(0, 2).join('; ') + (areas.length > 2 ? '…' : '');
+    events.push({
+      id: 'nws-' + String(p.id || f.id).split('/').pop().replace(/[^A-Za-z0-9.-]/g, ''),
+      type: p.severity === 'Extreme' ? 'disaster' : 'warning', source: 'nws', blocks: false,
+      title: `${es ? 'Aviso de ' + es : p.event}: ${where}`, title_en: `${p.event}: ${where}`,
+      description: `${p.headline || p.event}. Fuente: Servicio Meteorológico Nacional de EE. UU. (NWS).`,
+      description_en: `${p.headline || p.event}. Source: US National Weather Service.`,
+      city: state ? `${where}` : where,
+      start: new Date(Math.min(new Date(p.onset || p.effective || now).getTime(), now)).toISOString(),
+      end: new Date(end).toISOString(),
+      point, radius: 40000,
+    });
+  }
+  return events;
+}
+
 // ---------- Worldwide natural events ----------
 // These pins mark an approximate centre, so they never block route planning (blocks: false).
 const iso = ms => new Date(ms).toISOString();
@@ -306,11 +445,12 @@ function parseEonet(text, now) {
   let events = [];
   const feeds = [
     ['DGT', DGT_URL, parseDgt], ['AEMET', METEO_URL, parseMeteo],
+    ['Europe', null, null], ['NWS', NWS_URL, parseNws],
     ['USGS', USGS_URL, parseUsgs], ['GDACS', GDACS_URL, parseGdacs], ['NASA', EONET_URL, parseEonet],
   ];
   for (const [name, url, parse] of feeds) {
     try {
-      const list = parse(await get(url), now);
+      const list = name === 'Europe' ? await fetchEurope(now) : parse(await get(url), now);
       events = events.concat(list);
       sources.push({ name, ok: true, count: list.length });
       console.log(`${name}: ${list.length} events`);

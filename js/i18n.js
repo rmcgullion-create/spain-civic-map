@@ -27,7 +27,7 @@ window.I18N = (() => {
       demoNotice: 'Datos de demostración. Consulta siempre fuentes oficiales (DGT, ayuntamientos, Delegación del Gobierno).',
       eventCount: (n, total) => `${n} en esta zona del mapa · ${total} en total`,
       noneInView: 'Nada en esta zona del mapa. Aleja o mueve el mapa.',
-      liveNotice: (time, hours) => `Datos en vivo · actualizado ${time}. Mundo: terremotos, inundaciones, incendios y ciclones (USGS, GDACS, NASA). España: carreteras (DGT) y avisos del tiempo (AEMET).` +
+      liveNotice: (time, hours) => `Datos en vivo · actualizado ${time}. Mundo: terremotos, inundaciones, incendios y ciclones. Europa y EE. UU.: avisos meteorológicos oficiales. España: también carreteras (DGT).` +
         (hours >= 2 ? ` ⚠ Hace ${hours} h que no se actualizan.` : '') +
         ' Protestas y tiendas: solo reportes de usuarios.',
       moreItems: n => `… y ${n} más. Acerca el mapa o usa los filtros.`,
@@ -87,7 +87,7 @@ window.I18N = (() => {
       demoNotice: 'Demo data. Always check official sources (DGT, city councils, Government Delegation).',
       eventCount: (n, total) => `${n} in this map area · ${total} in total`,
       noneInView: 'Nothing in this map area. Zoom out or move the map.',
-      liveNotice: (time, hours) => `Live data · updated ${time}. World: earthquakes, floods, wildfires and cyclones (USGS, GDACS, NASA). Spain: roads (DGT) and weather warnings (AEMET).` +
+      liveNotice: (time, hours) => `Live data · updated ${time}. World: earthquakes, floods, wildfires and cyclones. Europe and USA: official weather warnings. Spain: roads too (DGT).` +
         (hours >= 2 ? ` ⚠ Not refreshed for ${hours} h.` : '') +
         ' Protests and stores: user reports only.',
       moreItems: n => `… and ${n} more. Zoom the map or use the filters.`,
